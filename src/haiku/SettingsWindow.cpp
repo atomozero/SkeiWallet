@@ -37,6 +37,10 @@ static const uint32 kMsgFolderChosen = 'sfch';
 static const uint32 kMsgKeepEdited = 'sked';
 static const uint32 kMsgOpenFolder = 'sofo';
 static const uint32 kMsgNotificationsToggled = 'snot';
+static const uint32 kMsgReceiptsToggled = 'srct';
+static const uint32 kMsgReceiptsFolderEdited = 'srfe';
+static const uint32 kMsgChooseReceiptsFolder = 'srcf';
+static const uint32 kMsgOpenReceiptsFolder = 'srof';
 static const float kTextWidth = 34;
 	// in ems
 
@@ -103,6 +107,26 @@ SettingsWindow::SettingsWindow(const BMessenger& target,
 	fNotificationsBox->SetValue(fSettings.notifications
 		? B_CONTROL_ON : B_CONTROL_OFF);
 
+	fReceiptsBox = new BCheckBox("receipts",
+		B_TRANSLATE("Save a receipt file for every completed transaction"),
+		new BMessage(kMsgReceiptsToggled));
+	fReceiptsBox->SetValue(fSettings.receipts ? B_CONTROL_ON : B_CONTROL_OFF);
+	BView* receiptsText = CreateWrappedText(B_TRANSLATE("Tracker shows the "
+		"receipts with their date, amount, merchant and currency, and finds "
+		"them with queries. Opening one shows the transaction. The receipts "
+		"tell what you bought: keep the folder private."),
+		kTextWidth, false);
+	fReceiptsFolderControl = new BTextControl("receiptsFolder",
+		B_TRANSLATE("Folder:"), fSettings.receiptsFolder.String(),
+		new BMessage(kMsgReceiptsFolderEdited));
+	BButton* chooseReceiptsButton = new BButton("chooseReceipts",
+		B_TRANSLATE("Choose…"), new BMessage(kMsgChooseReceiptsFolder));
+	fReceiptsStatusView = new BStringView("receiptsStatus", "");
+	fReceiptsStatusView->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED,
+		B_SIZE_UNSET));
+	BButton* openReceiptsButton = new BButton("openReceipts",
+		B_TRANSLATE("Open folder"), new BMessage(kMsgOpenReceiptsFolder));
+
 	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
 		.SetInsets(B_USE_WINDOW_INSETS)
 		.Add(Heading(B_TRANSLATE("Backups")))
@@ -124,6 +148,21 @@ SettingsWindow::SettingsWindow(const BMessenger& target,
 			.AddGlue()
 			.Add(openButton)
 			.Add(nowButton)
+		.End()
+		.Add(new BSeparatorView(B_HORIZONTAL))
+		.Add(Heading(B_TRANSLATE("Receipts")))
+		.Add(fReceiptsBox)
+		.Add(receiptsText)
+		.AddGrid(B_USE_SMALL_SPACING, B_USE_SMALL_SPACING)
+			.Add(fReceiptsFolderControl->CreateLabelLayoutItem(), 0, 0)
+			.Add(fReceiptsFolderControl->CreateTextViewLayoutItem(), 1, 0)
+			.Add(chooseReceiptsButton, 2, 0)
+			.SetColumnWeight(1, 1)
+		.End()
+		.AddGroup(B_HORIZONTAL)
+			.Add(fReceiptsStatusView)
+			.AddGlue()
+			.Add(openReceiptsButton)
 		.End()
 		.Add(new BSeparatorView(B_HORIZONTAL))
 		.Add(Heading(B_TRANSLATE("Notifications")))
@@ -157,6 +196,36 @@ SettingsWindow::MessageReceived(BMessage* message)
 			_Apply();
 			break;
 
+		case kMsgReceiptsToggled:
+			fSettings.receipts = fReceiptsBox->Value() == B_CONTROL_ON;
+			_UpdateEnabled();
+			_Apply();
+			break;
+
+		case kMsgReceiptsFolderEdited:
+		{
+			BString folder(fReceiptsFolderControl->Text());
+			folder.Trim();
+			if (folder.IsEmpty() || folder[0] != '/')
+				folder = AppSettings::DefaultReceiptsFolder();
+			fReceiptsFolderControl->SetText(folder.String());
+			fSettings.receiptsFolder = folder;
+			_Apply();
+			break;
+		}
+
+		case kMsgChooseReceiptsFolder:
+			_ChooseFolder(true);
+			break;
+
+		case kMsgOpenReceiptsFolder:
+			_OpenFolder(fSettings.receiptsFolder);
+			break;
+
+		case kMsgReceiptsStatus:
+			fReceiptsStatusView->SetText(message->GetString("text", ""));
+			break;
+
 		case kMsgFolderEdited:
 		{
 			BString folder(fFolderControl->Text());
@@ -185,20 +254,8 @@ SettingsWindow::MessageReceived(BMessage* message)
 		}
 
 		case kMsgChooseFolder:
-		{
-			if (fFolderPanel == NULL) {
-				BMessenger self(this);
-				BMessage chosen(kMsgFolderChosen);
-				fFolderPanel = new BFilePanel(B_OPEN_PANEL, &self, NULL,
-					B_DIRECTORY_NODE, false, &chosen);
-				fFolderPanel->Window()->SetTitle(
-					B_TRANSLATE("Folder for the backups"));
-			}
-			create_directory(fSettings.backupFolder.String(), 0700);
-			fFolderPanel->SetPanelDirectory(fSettings.backupFolder.String());
-			fFolderPanel->Show();
+			_ChooseFolder(false);
 			break;
-		}
 
 		case kMsgFolderChosen:
 		{
@@ -206,22 +263,20 @@ SettingsWindow::MessageReceived(BMessage* message)
 			if (message->FindRef("refs", &ref) != B_OK)
 				break;
 			BPath path(&ref);
-			fSettings.backupFolder = path.Path();
-			fFolderControl->SetText(path.Path());
+			if (message->GetBool("receipts", false)) {
+				fSettings.receiptsFolder = path.Path();
+				fReceiptsFolderControl->SetText(path.Path());
+			} else {
+				fSettings.backupFolder = path.Path();
+				fFolderControl->SetText(path.Path());
+			}
 			_Apply();
 			break;
 		}
 
 		case kMsgOpenFolder:
-		{
-			create_directory(fSettings.backupFolder.String(), 0700);
-			entry_ref ref;
-			if (get_ref_for_path(fSettings.backupFolder.String(), &ref)
-					== B_OK) {
-				be_roster->Launch(&ref);
-			}
+			_OpenFolder(fSettings.backupFolder);
 			break;
-		}
 
 		case kMsgBackUpNow:
 			fTarget.SendMessage(message);
@@ -254,4 +309,37 @@ SettingsWindow::_UpdateEnabled()
 	bool enabled = fSettings.autoBackup;
 	fFolderControl->SetEnabled(enabled);
 	fKeepControl->SetEnabled(enabled);
+	fReceiptsFolderControl->SetEnabled(fSettings.receipts);
+}
+
+
+void
+SettingsWindow::_ChooseFolder(bool receipts)
+{
+	if (fFolderPanel == NULL) {
+		BMessenger self(this);
+		fFolderPanel = new BFilePanel(B_OPEN_PANEL, &self, NULL,
+			B_DIRECTORY_NODE, false);
+	}
+	BMessage chosen(kMsgFolderChosen);
+	chosen.AddBool("receipts", receipts);
+	fFolderPanel->SetMessage(&chosen);
+	fFolderPanel->Window()->SetTitle(receipts
+		? B_TRANSLATE("Folder for the receipts")
+		: B_TRANSLATE("Folder for the backups"));
+	const BString& folder = receipts
+		? fSettings.receiptsFolder : fSettings.backupFolder;
+	create_directory(folder.String(), 0700);
+	fFolderPanel->SetPanelDirectory(folder.String());
+	fFolderPanel->Show();
+}
+
+
+void
+SettingsWindow::_OpenFolder(const BString& folder)
+{
+	create_directory(folder.String(), 0700);
+	entry_ref ref;
+	if (get_ref_for_path(folder.String(), &ref) == B_OK)
+		be_roster->Launch(&ref);
 }

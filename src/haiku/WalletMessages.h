@@ -42,6 +42,9 @@ enum {
 		// "transactionId": the user declined; abort or forget it
 	kMsgAbortTransaction		= 'abtx',
 	kMsgDeleteTransaction		= 'dltx',
+	kMsgSuspendTransaction		= 'sptx',
+	kMsgResumeTransaction		= 'rmtx',
+	kMsgRetryTransaction		= 'rttx',
 		// "transactionId"
 	kMsgDeleteConfirmed			= 'dlok',
 	kMsgReloadPayDetails		= 'rlpd',
@@ -83,6 +86,10 @@ enum {
 		// "text": the last automatic backup, to the Settings window
 	kMsgAutoBackup				= 'bkat',
 		// time for an automatic backup
+	kMsgWriteAllReceipts		= 'rcal',
+		// write the receipts missing for the whole history
+	kMsgReceiptsStatus			= 'rcst',
+		// "text": what happened to the receipts, to the Settings window
 	kMsgWithdrawalExchangeChosen = 'wxch',
 		// "exchange": for the withdrawal in App::fPendingWithdrawal
 	kMsgHistoryScope			= 'hisc',
@@ -200,7 +207,13 @@ enum wallet_request {
 	kRequestSpending,
 	kRequestAutoBackup,
 	kRequestFinished,
-	kRequestExportHistory
+	kRequestExportHistory,
+	kRequestSuspend,
+	kRequestResume,
+	kRequestRetry,
+	kRequestReceipt,
+	kRequestAllReceipts,
+	kRequestShowTransaction
 };
 
 

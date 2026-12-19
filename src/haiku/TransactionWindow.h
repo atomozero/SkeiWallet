@@ -14,7 +14,8 @@
 
 
 // Read-only details of one transaction, like a line of a bank statement,
-// with the actions wallet-core allows on it (cancel, delete).
+// with the actions wallet-core allows on it (cancel, delete, suspend,
+// resume, try again) and what went wrong, if anything.
 class TransactionWindow : public BWindow {
 public:
 								TransactionWindow(

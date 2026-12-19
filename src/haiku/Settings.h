@@ -23,6 +23,9 @@ struct AppSettings {
 				// how many automatic backups stay in the folder
 			bool				notifications;
 				// desktop notifications for money in and failures
+			bool				receipts;
+				// a receipt file for every completed transaction
+			BString				receiptsFolder;
 
 			status_t			Load();
 			status_t			Save() const;
@@ -31,6 +34,7 @@ struct AppSettings {
 			void				Unarchive(const BMessage& message);
 
 	static	BString				DefaultBackupFolder();
+	static	BString				DefaultReceiptsFolder();
 };
 
 

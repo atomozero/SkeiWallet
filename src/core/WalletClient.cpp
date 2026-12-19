@@ -334,6 +334,33 @@ WalletClient::AbortTransaction(const std::string& transactionId,
 
 
 void
+WalletClient::SuspendTransaction(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("suspendTransaction",
+		ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
+WalletClient::ResumeTransaction(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("resumeTransaction",
+		ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
+WalletClient::RetryTransaction(const std::string& transactionId,
+	ResultHandler handler)
+{
+	Request("retryTransaction",
+		ArgumentsWith("transactionId", transactionId), handler);
+}
+
+
+void
 WalletClient::ListExchanges(ResultHandler handler)
 {
 	Request("listExchanges", JsonValue::MakeObject(), handler);

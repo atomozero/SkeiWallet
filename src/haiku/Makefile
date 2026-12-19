@@ -26,6 +26,7 @@ SRCS = \
 	OpenUriWindow.cpp \
 	PayTemplateWindow.cpp \
 	QrCodeView.cpp \
+	ReceiptWriter.cpp \
 	ResultForwarder.cpp \
 	SendWindow.cpp \
 	Settings.cpp \
@@ -47,6 +48,7 @@ SRCS = \
 	$(CORE)/MarkdownText.cpp \
 	$(CORE)/Notifications.cpp \
 	$(CORE)/Payto.cpp \
+	$(CORE)/Receipts.cpp \
 	$(CORE)/Spending.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \

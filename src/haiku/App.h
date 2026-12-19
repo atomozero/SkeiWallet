@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Notifications.h"
+#include "ReceiptWriter.h"
 #include "Settings.h"
 #include "WalletClient.h"
 #include "WalletFiles.h"
@@ -36,6 +37,7 @@ public:
 
 	virtual	void				ReadyToRun();
 	virtual	void				ArgvReceived(int32 argc, char** argv);
+	virtual	void				RefsReceived(BMessage* message);
 	virtual	void				MessageReceived(BMessage* message);
 	virtual	void				AboutRequested();
 	virtual	bool				QuitRequested();
@@ -141,6 +143,10 @@ private:
 			void				_AutoBackup(bool asked);
 			void				_AutoBackupDone(const JsonValue& result);
 			BString				_LastAutoBackupText(time_t* _when = NULL);
+			void				_WriteAllReceipts();
+			void				_WriteReceipts(const JsonValue& result,
+									bool all);
+			void				_ShowTransaction(const char* transactionId);
 			void				_AnswerWindow(const BMessage* context,
 									BMessage& answer);
 			void				_HandleCheckDeposit(const BMessage* context,
@@ -173,6 +179,11 @@ private:
 				// what the notifications since the last refresh changed
 			AppSettings			fSettings;
 			BMessenger			fSettingsWindow;
+			ReceiptWriter		fReceipts;
+			BString				fReceiptsStatus;
+				// what happened to the receipts last, for the Settings
+			BStringList			fPendingTransactions;
+				// receipts opened before the wallet was ready: show these
 			bool				fAutoBackupScheduled;
 			bool				fAutoBackupRunning;
 			BMessenger			fExchangesWindow;

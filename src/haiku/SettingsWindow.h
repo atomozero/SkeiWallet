@@ -19,8 +19,8 @@ class BStringView;
 class BTextControl;
 
 
-// Automatic backups and desktop notifications. Every change applies at
-// once: the application gets kMsgSettingsChanged.
+// Automatic backups, receipt files and desktop notifications. Every
+// change applies at once: the application gets kMsgSettingsChanged.
 class SettingsWindow : public BWindow {
 public:
 								SettingsWindow(const BMessenger& target,
@@ -32,6 +32,8 @@ public:
 private:
 			void				_Apply();
 			void				_UpdateEnabled();
+			void				_ChooseFolder(bool receipts);
+			void				_OpenFolder(const BString& folder);
 
 private:
 			BMessenger			fTarget;
@@ -41,6 +43,9 @@ private:
 			BTextControl*		fKeepControl;
 			BStringView*		fBackupStatusView;
 			BCheckBox*			fNotificationsBox;
+			BCheckBox*			fReceiptsBox;
+			BTextControl*		fReceiptsFolderControl;
+			BStringView*		fReceiptsStatusView;
 			BFilePanel*			fFolderPanel;
 };
 

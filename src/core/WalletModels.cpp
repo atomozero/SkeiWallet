@@ -24,11 +24,88 @@ ParseAmountField(const JsonValue& value)
 }
 
 
+// TalerErrorCode WALLET_PENDING_OPERATION_FAILED: wraps the error of the
+// operation in innerError
+static const int64 kPendingOperationFailedCode = 7021;
+// TalerErrorCode WALLET_TRANSACTION_ABORTED_BY_USER
+static const int64 kAbortedByUserCode = 7042;
+
+
+TransactionError::TransactionError()
+	:
+	code(0),
+	when(0),
+	innerCode(0),
+	httpStatus(0),
+	serverCode(0)
+{
+}
+
+
+int64
+TransactionError::MainCode() const
+{
+	if (code == kPendingOperationFailedCode && innerCode != 0)
+		return innerCode;
+	return code;
+}
+
+
+// Seconds of an AbsoluteTime ({"t_ms"}) or a TalerPreciseTimestamp
+// ({"t_s"}); 0 for "never" or a missing value.
+static int64
+ParseTimeSeconds(const JsonValue& time)
+{
+	if (time.Get("t_ms").GetType() == JsonValue::kNumber)
+		return time.Get("t_ms").AsInt(0) / 1000;
+	return time.Get("t_s").AsInt(0);
+}
+
+
+static TransactionError
+ParseTransactionError(const JsonValue& error)
+{
+	TransactionError result;
+	if (!error.IsObject())
+		return result;
+
+	result.code = error.Get("code").AsInt(0);
+	result.hint = error.Get("hint").AsString();
+	result.when = ParseTimeSeconds(error.Get("when"));
+	result.httpStatus = static_cast<int32>(
+		error.Get("httpStatusCode").AsInt(0));
+	result.requestUrl = error.Get("requestUrl").AsString();
+
+	// WALLET_PENDING_OPERATION_FAILED: what actually went wrong
+	const JsonValue& inner = error.Get("innerError");
+	if (inner.IsObject()) {
+		result.innerCode = inner.Get("code").AsInt(0);
+		result.innerHint = inner.Get("hint").AsString();
+		if (result.httpStatus == 0) {
+			result.httpStatus = static_cast<int32>(
+				inner.Get("httpStatusCode").AsInt(0));
+		}
+		if (result.requestUrl.empty())
+			result.requestUrl = inner.Get("requestUrl").AsString();
+	}
+	// the server's own error (TalerErrorResponse), if it sent one
+	const JsonValue& response = error.Get("errorResponse").IsObject()
+		? error.Get("errorResponse") : inner.Get("errorResponse");
+	if (response.IsObject()) {
+		result.serverCode = response.Get("code").AsInt(0);
+		result.serverHint = response.Get("hint").AsString();
+	}
+	return result;
+}
+
+
 TransactionSummary::TransactionSummary()
 	:
 	timestamp(0),
 	incoming(false),
-	expiration(0)
+	expiration(0),
+	retryCounter(0),
+	nextRetry(0)
 {
 }
 
@@ -232,6 +309,14 @@ ParseTransaction(const JsonValue& transaction, TransactionSummary& _summary)
 	for (size_t i = 0; i < actions.Size(); i++)
 		summary.actions.push_back(actions.At(i).AsString());
 
+	summary.lastError = ParseTransactionError(transaction.Get("error"));
+	summary.abortReason = ParseTransactionError(transaction.Get("abortReason"));
+	summary.failReason = ParseTransactionError(transaction.Get("failReason"));
+	const JsonValue& retry = transaction.Get("retryInfo");
+	summary.retryCounter = static_cast<int32>(
+		retry.Get("retryCounter").AsInt(0));
+	summary.nextRetry = ParseTimeSeconds(retry.Get("nextRetry"));
+
 	_summary = summary;
 	return true;
 }
@@ -245,6 +330,28 @@ TransactionSummary::HasAction(const std::string& action) const
 			return true;
 	}
 	return false;
+}
+
+
+const TransactionError*
+TransactionSummary::Problem() const
+{
+	const std::string& major = stateMajor;
+	if (major == "done")
+		return NULL;
+	if (major == "failed" && failReason.IsSet())
+		return &failReason;
+	if ((major == "aborted" || major == "aborting")
+		&& abortReason.IsSet() && abortReason.code != kAbortedByUserCode) {
+		return &abortReason;
+	}
+	if (lastError.IsSet())
+		return &lastError;
+	if (major == "failed" && abortReason.IsSet()
+		&& abortReason.code != kAbortedByUserCode) {
+		return &abortReason;
+	}
+	return NULL;
 }
 
 

@@ -22,6 +22,7 @@
 #include <Invoker.h>
 #include <LocaleRoster.h>
 #include <MessageRunner.h>
+#include <Node.h>
 #include <NodeInfo.h>
 #include <Notification.h>
 #include <Path.h>
@@ -56,6 +57,7 @@
 #include "SocketTransport.h"
 #include "TalerUri.h"
 #include "TosWindow.h"
+#include "TransactionWindow.h"
 #include "WalletFiles.h"
 #include "WalletMessages.h"
 #include "WalletModels.h"
@@ -170,6 +172,7 @@ void
 App::ReadyToRun()
 {
 	fSettings.Load();
+	fReceipts.SetFolder(fSettings.receiptsFolder);
 	fWindow = new MainWindow();
 	fWindow->Show();
 
@@ -193,6 +196,27 @@ App::ArgvReceived(int32 argc, char** argv)
 			_OpenUri(uri);
 		else
 			fPendingUris.Add(uri);
+	}
+}
+
+
+void
+App::RefsReceived(BMessage* message)
+{
+	// receipts opened in Tracker: show their transactions
+	entry_ref ref;
+	for (int32 i = 0; message->FindRef("refs", i, &ref) == B_OK; i++) {
+		BNode node(&ref);
+		BString id;
+		if (node.InitCheck() != B_OK
+			|| node.ReadAttrString(kReceiptAttrTransaction, &id) != B_OK
+			|| id.IsEmpty()) {
+			continue;
+		}
+		if (fReady)
+			_ShowTransaction(id.String());
+		else
+			fPendingTransactions.Add(id);
 	}
 }
 
@@ -273,10 +297,17 @@ App::MessageReceived(BMessage* message)
 		case kMsgSettingsChanged:
 		{
 			bool wasOn = fSettings.autoBackup;
+			bool receiptsWereOn = fSettings.receipts;
+			BString receiptsFolder(fSettings.receiptsFolder);
 			fSettings.Unarchive(*message);
 			fSettings.Save();
 			if (fSettings.autoBackup && !wasOn)
 				_ScheduleAutoBackup(kAutoBackupDelay);
+			fReceipts.SetFolder(fSettings.receiptsFolder);
+			if (fSettings.receipts && (!receiptsWereOn
+					|| receiptsFolder != fSettings.receiptsFolder)) {
+				_WriteAllReceipts();
+			}
 			break;
 		}
 
@@ -656,6 +687,24 @@ App::MessageReceived(BMessage* message)
 			_AskDeleteTransaction(message->GetString("transactionId", ""));
 			break;
 
+		case kMsgSuspendTransaction:
+			_SetStatus(B_TRANSLATE("Suspending the transaction…"));
+			fClient.SuspendTransaction(message->GetString("transactionId", ""),
+				_Reply(kRequestSuspend));
+			break;
+
+		case kMsgResumeTransaction:
+			_SetStatus(B_TRANSLATE("Resuming the transaction…"));
+			fClient.ResumeTransaction(message->GetString("transactionId", ""),
+				_Reply(kRequestResume));
+			break;
+
+		case kMsgRetryTransaction:
+			_SetStatus(B_TRANSLATE("Trying the transaction again…"));
+			fClient.RetryTransaction(message->GetString("transactionId", ""),
+				_Reply(kRequestRetry));
+			break;
+
 		case kMsgReloadPayDetails:
 		{
 			BMessage context(*message);
@@ -815,6 +864,14 @@ App::_HandleInit(const JsonValue& result)
 	for (int32 i = 0; i < fPendingUris.CountStrings(); i++)
 		_OpenUri(fPendingUris.StringAt(i));
 	fPendingUris.MakeEmpty();
+
+	for (int32 i = 0; i < fPendingTransactions.CountStrings(); i++)
+		_ShowTransaction(fPendingTransactions.StringAt(i).String());
+	fPendingTransactions.MakeEmpty();
+
+	// the transactions completed while SkeiWallet was not running
+	if (fSettings.receipts)
+		_WriteAllReceipts();
 }
 
 
@@ -860,6 +917,10 @@ App::_HandleNotification(const BMessage* message)
 	// transactions make one
 	if (state != "aborted")
 		_ScheduleAutoBackup(kAutoBackupDelay);
+
+	if (state == "done" && fSettings.receipts) {
+		fClient.GetTransactionById(finishedId, _Reply(kRequestReceipt));
+	}
 
 	FinishedTransaction finished;
 	finished.transactionId = finishedId;
@@ -1112,6 +1173,12 @@ App::_HandleResult(BMessage* message)
 				// its details
 				_Refresh();
 				break;
+			case kRequestSuspend:
+			case kRequestResume:
+			case kRequestRetry:
+				_ShowError(B_TRANSLATE("Transaction details"), message);
+				_Refresh();
+				break;
 			case kRequestPayChoices:
 				// without the choices neither the total nor the balance
 				// check is known: do not offer to pay
@@ -1202,6 +1269,19 @@ App::_HandleResult(BMessage* message)
 			}
 			case kRequestFinished:
 				// only a desktop notification is lost
+				break;
+			case kRequestReceipt:
+			case kRequestAllReceipts:
+				fReceiptsStatus = B_TRANSLATE("The receipts could not be "
+					"written: the wallet did not list the transactions.");
+				_SetStatus(fReceiptsStatus.String());
+				break;
+			case kRequestShowTransaction:
+				_ShowError(B_TRANSLATE("Taler receipt"), message,
+					message->GetInt64("code", 0) == kTransactionNotFoundCode
+						? B_TRANSLATE("The transaction of this receipt is no "
+							"longer in the wallet.")
+						: NULL);
 				break;
 			case kRequestExportHistory:
 				_ShowError(B_TRANSLATE("Export the history"), message);
@@ -1563,6 +1643,21 @@ App::_HandleResult(BMessage* message)
 		case kRequestFinished:
 			_Announce(message, result);
 			break;
+		case kRequestReceipt:
+			_WriteReceipts(result, false);
+			break;
+		case kRequestAllReceipts:
+			_WriteReceipts(result, true);
+			break;
+		case kRequestShowTransaction:
+		{
+			TransactionSummary transaction;
+			if (ParseTransaction(result, transaction)) {
+				(new TransactionWindow(transaction, BMessenger(this)))
+					->Show();
+			}
+			break;
+		}
 		case kRequestExportHistory:
 			_WriteHistory(message, result);
 			break;
@@ -1605,6 +1700,19 @@ App::_HandleResult(BMessage* message)
 			break;
 		case kRequestDelete:
 			_SetStatus(B_TRANSLATE("Transaction deleted."));
+			_Refresh();
+			break;
+		case kRequestSuspend:
+			_SetStatus(B_TRANSLATE("Transaction suspended."));
+			_Refresh();
+			break;
+		case kRequestResume:
+			_SetStatus(B_TRANSLATE("Transaction resumed."));
+			_Refresh();
+			break;
+		case kRequestRetry:
+			// the outcome comes as notifications, like any other attempt
+			_SetStatus(B_TRANSLATE("Trying the transaction again."));
 			_Refresh();
 			break;
 	}
@@ -3007,6 +3115,9 @@ App::_ShowSettingsWindow()
 	BMessage status(kMsgBackupStatus);
 	status.AddString("text", _LastAutoBackupText());
 	fSettingsWindow.SendMessage(&status);
+	BMessage receipts(kMsgReceiptsStatus);
+	receipts.AddString("text", fReceiptsStatus);
+	fSettingsWindow.SendMessage(&receipts);
 	window->Show();
 }
 
@@ -3173,4 +3284,69 @@ App::_HandleCheckDeposit(const BMessage* context, const JsonValue& result)
 	window->SetNote(B_TRANSLATE("The exchange makes the bank transfer; it "
 		"can take a few days to reach the account."));
 	window->Go();
+}
+
+
+// #pragma mark - receipts
+
+
+void
+App::_WriteAllReceipts()
+{
+	if (!fReady || !fSettings.receipts)
+		return;
+	// refreshes never get a receipt
+	fClient.GetAllTransactions(_Reply(kRequestAllReceipts), false);
+}
+
+
+void
+App::_WriteReceipts(const JsonValue& result, bool all)
+{
+	if (!fSettings.receipts)
+		return;
+	std::vector<TransactionSummary> transactions;
+	if (all)
+		ParseTransactions(result, transactions);
+	else {
+		TransactionSummary transaction;
+		if (ParseTransaction(result, transaction))
+			transactions.push_back(transaction);
+	}
+
+	ReceiptWriter::InstallType();
+	int32 written = 0;
+	status_t status = B_OK;
+	for (size_t i = 0; i < transactions.size(); i++) {
+		bool wrote = false;
+		status = fReceipts.Write(transactions[i], &wrote);
+		if (status != B_OK)
+			break;
+		if (wrote)
+			written++;
+	}
+
+	if (status != B_OK) {
+		fReceiptsStatus = B_TRANSLATE("The receipts could not be written: "
+			"%error%.");
+		fReceiptsStatus.ReplaceFirst("%error%", strerror(status));
+		_SetStatus(fReceiptsStatus.String());
+	} else if (all || written > 0) {
+		BStringFormat format(B_TRANSLATE("{0, plural, "
+			"=0{Receipts up to date.} "
+			"one{One new receipt.} "
+			"other{# new receipts.}}"));
+		format.Format(fReceiptsStatus, written);
+	}
+	BMessage update(kMsgReceiptsStatus);
+	update.AddString("text", fReceiptsStatus);
+	fSettingsWindow.SendMessage(&update);
+}
+
+
+void
+App::_ShowTransaction(const char* transactionId)
+{
+	fClient.GetTransactionById(transactionId,
+		_Reply(kRequestShowTransaction));
 }

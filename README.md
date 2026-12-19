@@ -31,6 +31,8 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Exchange manager: add, read and accept terms, remove (with a warning when coins would be lost)
 * Wallet backup and restore, and automatic backups shortly after money moves
 * Desktop notifications when money arrives, a transfer to the bank completes, money sent comes back, or a transaction fails
+* Transactions that are stuck: see what went wrong in plain words (and the technical details), suspend them, resume them, or try again now
+* Receipts as files: every completed transaction can be saved as a receipt with attributes (date, amount, merchant, currency) that Tracker shows and finds with queries
 * Opens `taler://` links from the menu or the clipboard
 * Talks to wallet-core as a separate service (`taler-wallet-cli`), or runs it built in, without Node.js
 * Localized: English and Italian
@@ -131,6 +133,45 @@ opened, the old database is put back. With a separate wallet service,
 the service imports the backup itself.
 
 The same window turns the desktop notifications on or off.
+
+### Receipts
+
+**SkeiWallet ▸ Settings…** can also save a receipt for every completed
+transaction (off at the start): a short text file in `~/Taler receipts`
+unless you choose another folder, such as
+`2026-12-09 23.06 Payment – Libreria Centrale (P2)`. The file carries
+attributes, so Tracker can show them as columns (add them from the
+**Attributes** menu) and find receipts with queries, for example
+everything that cost more than 20:
+
+```
+query 'SKEI:amount < -20'
+```
+
+| Attribute | Type | Contents |
+|---|---|---|
+| `SKEI:when` | time | when the transaction happened |
+| `SKEI:amount` | double | what reached or left the wallet, negative when it left |
+| `SKEI:currency` | string | `KUDOS`, `EUR`, … |
+| `SKEI:type` | string | `Payment`, `Withdrawal`, … in the user's language |
+| `SKEI:counterpart` | string | the merchant, the bank account or the exchange |
+| `SKEI:description` | string | the order or the purpose |
+| `SKEI:transaction` | string | wallet-core's transaction ID |
+
+Opening a receipt shows its transaction in SkeiWallet. Receipts are
+written when a transaction completes and, at start, for those completed
+while SkeiWallet was not running; one that is already in the folder is
+never written twice, whatever its name. The receipts tell what you
+bought: keep the folder private.
+
+### When a transaction is stuck
+
+A transaction that ran into an error shows **Trying again after an
+error** in the list. Its details say what went wrong in plain words,
+then the error codes, the server's answer and its message, for a support
+request. Depending on what wallet-core allows in its state, **Try again
+now** makes it try at once instead of waiting, **Suspend** stops it until
+**Resume**, and **Cancel transaction** gives it up.
 
 ### Export the history
 
@@ -262,7 +303,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 547
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 627
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -287,6 +328,11 @@ Version 0.1, in development.
   search, the CSV export, the settings and a desktop notification for
   money received. Which wallet-core events trigger the notifications
   was measured against the demo.
+
+  The details of a transaction stuck on an error, suspend, resume and
+  try again, and the receipts (files, attributes, queries, opening one)
+  were tested in the Haiku window with the fake service only; the error
+  fields were checked against the wallet-core 1.6.52 sources.
 * **Built-in wallet-core**: tested on Haiku x86_64 with quickjs-tart and
   wallet-core 1.6.52-187. It opened the CLI's database and completed a
   real withdrawal by bank transfer, with no Node.js running.

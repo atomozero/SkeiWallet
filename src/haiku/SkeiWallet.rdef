@@ -23,7 +23,9 @@ resource app_version {
 
 // taler:// links: Haiku hands a URL with scheme X to the application that
 // supports the type application/x-vnd.Be.URL.X, passing it in argv.
+// Receipt files (ReceiptWriter) come as refs.
 resource file_types message {
 	"types" = "application/x-vnd.Be.URL.taler",
-	"types" = "application/x-vnd.Be.URL.taler+http"
+	"types" = "application/x-vnd.Be.URL.taler+http",
+	"types" = "application/x-vnd.SkeiWallet-receipt"
 };

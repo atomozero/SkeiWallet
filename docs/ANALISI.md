@@ -196,6 +196,31 @@ Prima `initWallet`, poi:
   finestra principale cerca o filtra, e per l'esportazione CSV
   (`HistoryCsv.cpp`: testo che sembra una formula preceduto da un
   apostrofo);
+- azioni sulle transazioni: `abortTransaction`, `deleteTransaction`,
+  `suspendTransaction`, `resumeTransaction`, `retryTransaction`, solo se
+  la transazione le elenca in `txActions` (calcolate da wallet-core per
+  ogni stato, viste nei sorgenti 1.6.52). "Riprova ora" compare solo se
+  c'è un errore o la transazione è fallita o annullata; l'esito del
+  nuovo tentativo arriva con le notifiche;
+- errori delle transazioni: `error` (l'ultimo tentativo fallito, presente
+  anche nell'elenco), `abortReason`, `failReason` e `retryInfo`
+  (`retryCounter`, `nextRetry`; nei sorgenti 1.6.52 il tipo c'è ma il
+  campo non viene riempito). `WALLET_PENDING_OPERATION_FAILED` (7021)
+  avvolge l'errore vero in `innerError`; quello del server sta in
+  `errorResponse`. La finestra dei dettagli mostra una frase comprensibile
+  per il codice vero, poi codici, stato HTTP, host e messaggio; un
+  annullamento chiesto dall'utente (7042) non è un problema;
+- ricevute: per ogni transazione `done` (non refresh) un file di testo
+  con attributi `SKEI:*` (data come `B_TIME_TYPE`, importo come double
+  con segno, valuta, tipo, controparte, descrizione, id), tipo MIME
+  `application/x-vnd.SkeiWallet-receipt` con le colonne per Tracker, e
+  gli indici sul volume della cartella. L'indice della data ha la
+  dimensione di `time_t` (int64 su x86_64), perché il parser delle query
+  di BFS legge così `B_TIME_TYPE`. Le ricevute già scritte si riconoscono
+  dall'attributo dell'id, non dal nome; nomi dei file da testo
+  dell'esercente ripuliti (`Receipts.cpp`). Si scrivono dopo la
+  notifica di una transazione conclusa e, all'avvio, per quelle concluse
+  ad app chiusa; aprirne una mostra la transazione (`getTransactionById`);
 - `startRefundQueryForUri`, `addExchange`.
 
 Le varianti deprecate (`preparePayForUri`, `acceptBankIntegratedWithdrawal`,

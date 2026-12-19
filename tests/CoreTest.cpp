@@ -24,6 +24,7 @@
 #include "MarkdownText.h"
 #include "Notifications.h"
 #include "Payto.h"
+#include "Receipts.h"
 #include "Spending.h"
 #include "TalerUri.h"
 #include "WalletClient.h"
@@ -1567,6 +1568,209 @@ TestHistoryCsv()
 }
 
 
+static void
+TestTransactionErrors()
+{
+	// a payment the merchant keeps refusing: wallet-core wraps the
+	// merchant's answer and tries again
+	JsonValue pending;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:payment:P1\","
+		"\"type\":\"payment\",\"timestamp\":{\"t_s\":1796990000},"
+		"\"txState\":{\"major\":\"pending\",\"minor\":\"submit-payment\"},"
+		"\"txActions\":[\"retry\",\"suspend\",\"abort\"],"
+		"\"amountRaw\":\"KUDOS:4\",\"amountEffective\":\"KUDOS:4.25\","
+		"\"error\":{\"code\":7021,\"hint\":\"pending operation failed\","
+		"\"when\":{\"t_ms\":1796990123000},\"innerError\":{\"code\":7005,"
+		"\"hint\":\"unexpected request error\",\"requestUrl\":"
+		"\"https://backend.demo.taler.net/orders/1/pay\",\"httpStatusCode\":502,"
+		"\"errorResponse\":{\"code\":2251,\"hint\":\"exchange unreachable\"}}},"
+		"\"retryInfo\":{\"retryCounter\":3,\"nextRetry\":{\"t_s\":1796990183}},"
+		"\"info\":{}}", pending));
+	TransactionSummary transaction;
+	CHECK(ParseTransaction(pending, transaction));
+	CHECK(transaction.lastError.IsSet());
+	CHECK(transaction.lastError.code == 7021);
+	CHECK(transaction.lastError.MainCode() == 7005);
+	CHECK(transaction.lastError.when == 1796990123);
+	CHECK(transaction.lastError.httpStatus == 502);
+	CHECK_EQUAL(transaction.lastError.requestUrl,
+		"https://backend.demo.taler.net/orders/1/pay");
+	CHECK(transaction.lastError.innerCode == 7005);
+	CHECK_EQUAL(transaction.lastError.innerHint, "unexpected request error");
+	CHECK(transaction.lastError.serverCode == 2251);
+	CHECK_EQUAL(transaction.lastError.serverHint, "exchange unreachable");
+	CHECK(transaction.retryCounter == 3);
+	CHECK(transaction.nextRetry == 1796990183);
+	CHECK(transaction.Problem() == &transaction.lastError);
+	CHECK(transaction.HasAction("retry") && transaction.HasAction("suspend"));
+	CHECK(!transaction.HasAction("resume"));
+
+	// the server's own error when wallet-core did not wrap it
+	JsonValue direct;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:deposit:D1\","
+		"\"type\":\"deposit\",\"txState\":{\"major\":\"pending\"},"
+		"\"error\":{\"code\":7005,\"httpStatusCode\":409,"
+		"\"errorResponse\":{\"code\":1234,\"hint\":\"conflict\"}},"
+		"\"retryInfo\":{\"retryCounter\":1,\"nextRetry\":{\"t_s\":\"never\"}}}",
+		direct));
+	CHECK(ParseTransaction(direct, transaction));
+	CHECK(transaction.lastError.MainCode() == 7005);
+	CHECK(transaction.lastError.innerCode == 0);
+	CHECK(transaction.lastError.serverCode == 1234);
+	CHECK_EQUAL(transaction.lastError.serverHint, "conflict");
+	CHECK(transaction.lastError.httpStatus == 409);
+	CHECK(transaction.lastError.when == 0);
+	CHECK(transaction.nextRetry == 0);
+
+	// no error: nothing to show
+	JsonValue clean;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:withdrawal:W1\","
+		"\"type\":\"withdrawal\",\"txState\":{\"major\":\"suspended\"},"
+		"\"txActions\":[\"resume\",\"abort\"]}", clean));
+	CHECK(ParseTransaction(clean, transaction));
+	CHECK(!transaction.lastError.IsSet());
+	CHECK(transaction.Problem() == NULL);
+	CHECK(transaction.retryCounter == 0);
+
+	// failed for good: the reason, not the last attempt
+	JsonValue failed;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:payment:F1\","
+		"\"type\":\"payment\",\"txState\":{\"major\":\"failed\"},"
+		"\"error\":{\"code\":7003},\"failReason\":{\"code\":7044,"
+		"\"hint\":\"order gone\"}}", failed));
+	CHECK(ParseTransaction(failed, transaction));
+	CHECK(transaction.Problem() == &transaction.failReason);
+	CHECK(transaction.Problem()->code == 7044);
+
+	// cancelled by the user: not a problem; by wallet-core: one
+	JsonValue aborted;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:payment:A1\","
+		"\"type\":\"payment\",\"txState\":{\"major\":\"aborted\"},"
+		"\"abortReason\":{\"code\":7042}}", aborted));
+	CHECK(ParseTransaction(aborted, transaction));
+	CHECK(transaction.Problem() == NULL);
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:payment:A2\","
+		"\"type\":\"payment\",\"txState\":{\"major\":\"aborting\"},"
+		"\"abortReason\":{\"code\":7041}}", aborted));
+	CHECK(ParseTransaction(aborted, transaction));
+	CHECK(transaction.Problem() == &transaction.abortReason);
+
+	// a stale error on a completed transaction is not shown
+	JsonValue done;
+	CHECK(JsonValue::Parse("{\"transactionId\":\"txn:payment:D2\","
+		"\"type\":\"payment\",\"txState\":{\"major\":\"done\"},"
+		"\"error\":{\"code\":7003}}", done));
+	CHECK(ParseTransaction(done, transaction));
+	CHECK(transaction.Problem() == NULL);
+
+	// the three actions are requests on the transaction id
+	WalletClient client;
+	FakeTransport* transport = new FakeTransport;
+	std::string error;
+	CHECK(client.Connect(transport, error));
+	client.SuspendTransaction("txn:payment:P1", WalletClient::ResultHandler());
+	client.ResumeTransaction("txn:payment:P1", WalletClient::ResultHandler());
+	client.RetryTransaction("txn:payment:P1", WalletClient::ResultHandler());
+	CHECK(transport->sent.size() == 3);
+	const char* operations[] = { "suspendTransaction", "resumeTransaction",
+		"retryTransaction" };
+	for (size_t i = 0; i < 3 && i < transport->sent.size(); i++) {
+		JsonValue request;
+		CHECK(JsonValue::Parse(transport->sent[i], request));
+		CHECK_EQUAL(request.Get("operation").AsString(), operations[i]);
+		CHECK_EQUAL(request.Get("args").Get("transactionId").AsString(),
+			"txn:payment:P1");
+	}
+	client.Disconnect();
+}
+
+
+static void
+TestReceipts()
+{
+	TransactionSummary payment;
+	payment.transactionId = "txn:payment:01JQ5ZK7QH2S8X3W";
+	payment.type = "payment";
+	payment.stateMajor = "done";
+	payment.timestamp = 1796990000;
+	payment.merchant = "Demo shop";
+	payment.description = "Book";
+	Amount::Parse("KUDOS:4", payment.amountRaw);
+	Amount::Parse("KUDOS:4.25", payment.amountEffective);
+	CHECK(WantsReceipt(payment));
+
+	TransactionSummary other = payment;
+	other.stateMajor = "pending";
+	CHECK(!WantsReceipt(other));
+	other.stateMajor = "aborted";
+	CHECK(!WantsReceipt(other));
+	other = payment;
+	other.type = "refresh";
+	CHECK(!WantsReceipt(other));
+	other.type = "internal-withdrawal";
+	CHECK(!WantsReceipt(other));
+	other = payment;
+	other.amountRaw = Amount();
+	other.amountEffective = Amount();
+	CHECK(!WantsReceipt(other));
+
+	// merchant text never makes a path, a hidden file or a control code
+	CHECK_EQUAL(SafeFileNamePart("../../etc/passwd", 64), "etc passwd");
+	CHECK_EQUAL(SafeFileNamePart("...hidden", 64), "hidden");
+	CHECK_EQUAL(SafeFileNamePart("a\tb\n\x01" "c", 64), "a b c");
+	CHECK_EQUAL(SafeFileNamePart("  lots   of   space  ", 64),
+		"lots of space");
+	CHECK_EQUAL(SafeFileNamePart("back\\slash", 64), "back slash");
+	CHECK_EQUAL(SafeFileNamePart("/", 64), "");
+	CHECK_EQUAL(SafeFileNamePart("", 64), "");
+	// cut between characters, never inside one
+	CHECK_EQUAL(SafeFileNamePart("caffè", 5), "caff");
+	CHECK_EQUAL(SafeFileNamePart("caffè", 6), "caffè");
+	CHECK_EQUAL(SafeFileNamePart("ab cd", 3), "ab");
+	// broken UTF-8 is left out
+	CHECK_EQUAL(SafeFileNamePart("a\xc3" "b\xff" "c", 64), "abc");
+
+	const char* savedZone = getenv("TZ");
+	std::string oldZone(savedZone != NULL ? savedZone : "");
+	setenv("TZ", "UTC", 1);
+	tzset();
+
+	CHECK_EQUAL(ReceiptFileName(payment, "Payment"),
+		"2026-12-11 11.53 Payment – Demo shop (2S8X3W)");
+
+	TransactionSummary withdrawal;
+	withdrawal.transactionId = "txn:withdrawal:ABC/12";
+	withdrawal.type = "withdrawal";
+	withdrawal.stateMajor = "done";
+	withdrawal.timestamp = 1796980000;
+	withdrawal.exchangeBaseUrl = "https://exchange.demo.taler.net/";
+	withdrawal.incoming = true;
+	Amount::Parse("KUDOS:20", withdrawal.amountRaw);
+	Amount::Parse("KUDOS:19.9", withdrawal.amountEffective);
+	CHECK_EQUAL(ReceiptCounterpart(withdrawal), "exchange.demo.taler.net");
+	CHECK_EQUAL(ReceiptFileName(withdrawal, "Withdrawal"),
+		"2026-12-11 09.06 Withdrawal – exchange.demo.taler.net (ABC12)");
+
+	TransactionSummary unnamed;
+	unnamed.transactionId = "txn:peer-push-credit:Q";
+	CHECK_EQUAL(ReceiptFileName(unnamed, ""), "(Q)");
+	unnamed.transactionId = "";
+	CHECK_EQUAL(ReceiptFileName(unnamed, "/"), "receipt");
+
+	if (savedZone != NULL)
+		setenv("TZ", oldZone.c_str(), 1);
+	else
+		unsetenv("TZ");
+	tzset();
+
+	CHECK(ReceiptValue(payment) == -4.25);
+	CHECK(ReceiptValue(withdrawal) == 19.9);
+	other = payment;
+	other.amountEffective = Amount();
+	CHECK(ReceiptValue(other) == -4.0);
+}
+
+
 int
 main()
 {
@@ -1590,6 +1794,8 @@ main()
 	TestWalletFiles();
 	TestNotifications();
 	TestHistoryCsv();
+	TestTransactionErrors();
+	TestReceipts();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
 		static_cast<int>(sFailures));

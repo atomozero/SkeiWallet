@@ -53,6 +53,12 @@ bool TransactionNeedsAttention(const TransactionSummary& transaction);
 // One sentence in everyday language for a wallet-core error code; the
 // technical hint is shown apart, as details.
 BString ErrorExplanation(int64 code);
+// What went wrong with a transaction and what happens next, in everyday
+// language (see TransactionSummary::Problem()).
+BString TransactionProblemText(const TransactionSummary& transaction);
+// The technical side of an error, for those who need to report it: the
+// codes, the server's answer and its message.
+BString ErrorDetailsText(const TransactionError& error);
 
 
 #endif	// FORMATTING_H

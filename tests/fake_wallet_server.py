@@ -137,6 +137,46 @@ def kyc_transactions():
 TRANSACTIONS = kyc_transactions() + TRANSACTIONS
 
 
+# A payment the merchant's backend keeps refusing: wallet-core wraps its
+# answer in "pending operation failed" and tries again later. The failed
+# payment gets wallet-core's reason.
+def troubled_transactions():
+    p = tx("txn:payment:E1", "payment", 1800, "pending", "KUDOS:12",
+           "KUDOS:12.05", minor="submit-payment", summary="Abbonamento "
+           "mensile", merchant="Rivista Digitale",
+           actions=["retry", "suspend", "abort"])
+    p["error"] = {
+        "code": 7021, "hint": "pending operation failed",
+        "when": {"t_ms": (NOW - 60) * 1000},
+        "innerError": {
+            "code": 7005, "hint": "unexpected error response",
+            "requestUrl": "https://backend.demo.taler.net/instances/"
+                          "rivista/orders/2026.345-0042/pay",
+            "httpStatusCode": 502,
+            "errorResponse": {"code": 2251,
+                              "hint": "exchange did not answer in time"}}}
+    p["retryInfo"] = {"retryCounter": 4,
+                      "nextRetry": {"t_s": NOW + 120}}
+    return [p]
+
+
+TRANSACTIONS = troubled_transactions() + TRANSACTIONS
+for t in TRANSACTIONS:
+    if t["transactionId"] == "txn:payment:P3":
+        t["failReason"] = {"code": 7044, "hint": "order gone"}
+
+
+def set_actions(tid, major, actions):
+    for t in TRANSACTIONS:
+        if t["transactionId"] == tid:
+            t["txState"]["major"] = major
+            t["txActions"] = actions
+            if major == "pending":
+                t.setdefault("retryInfo", {"retryCounter": 0})
+            return True
+    return False
+
+
 def older_history():
     """About fourteen months of everyday use before the rows above, the
     same at every start, for the statistics."""
@@ -313,10 +353,11 @@ def answer(conn, req):
             reply(conn, {"type": "response", "id": rid, "operation": op,
                          "result": result})
             return
-        found = [t for t in TRANSACTIONS if t["transactionId"] == tid]
+        found = [t for t in TRANSACTIONS + HISTORY
+                 if t["transactionId"] == tid]
         result = PENDING.get(tid) or (found[0] if found else None)
         if result is None:
-            return error(conn, rid, op, 7003, "no such transaction")
+            return error(conn, rid, op, 7052, "transaction not found")
         if (tid == "txn:payment:NEW" and PAY_V2[0]
                 and result["txState"]["major"] == "dialog"):
             result = dict(result, amountEffective="KUDOS:0")
@@ -473,6 +514,28 @@ def answer(conn, req):
                 "setExchangeTosAccepted", "abortTransaction",
                 "deleteTransaction", "startRefundQueryForUri", "addExchange"):
         result = {"type": "done"} if op == "confirmPay" else {}
+        notify = True
+    elif op in ("suspendTransaction", "resumeTransaction",
+                "retryTransaction"):
+        tid = args.get("transactionId")
+        found = [t for t in TRANSACTIONS if t["transactionId"] == tid]
+        if not found:
+            return error(conn, rid, op, 7052, "transaction not found")
+        t = found[0]
+        wanted = {"suspendTransaction": "suspend",
+                  "resumeTransaction": "resume",
+                  "retryTransaction": "retry"}[op]
+        if wanted not in t["txActions"]:
+            return error(conn, rid, op, 7046,
+                         "transaction state does not support this action")
+        if op == "suspendTransaction":
+            set_actions(tid, "suspended", ["resume", "abort"])
+        elif op == "resumeTransaction":
+            set_actions(tid, "pending", ["retry", "suspend", "abort"])
+        else:
+            t.setdefault("retryInfo", {"retryCounter": 0})
+            t["retryInfo"]["retryCounter"] += 1
+        result = {}
         notify = True
     elif op in ("checkPeerPushDebitV2", "checkPeerPushDebit"):
         raw = args["amount"]

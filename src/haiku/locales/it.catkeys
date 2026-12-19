@@ -1,4 +1,4 @@
-1	Italian	application/x-vnd.SkeiWallet	1739922525
+1	Italian	application/x-vnd.SkeiWallet	4204988729
 Show link…	TransactionWindow		Mostra link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -513,3 +513,59 @@ Notifications	SettingsWindow		Notifiche
 Open folder	SettingsWindow		Apri la cartella
 Settings	SettingsWindow		Impostazioni
 Show a notification when money arrives, a transfer completes or a transaction fails	SettingsWindow		Mostra una notifica quando arriva denaro, un bonifico si completa o una transazione non riesce
+Resuming the transaction…	App		Ripresa della transazione…
+Suspending the transaction…	App		Sospensione della transazione…
+Taler receipt	App		Ricevuta Taler
+The receipts could not be written: %error%.	App		Non è stato possibile scrivere le ricevute: %error%.
+The receipts could not be written: the wallet did not list the transactions.	App		Non è stato possibile scrivere le ricevute: il portafoglio non ha elencato le transazioni.
+The transaction of this receipt is no longer in the wallet.	App		La transazione di questa ricevuta non è più nel portafoglio.
+Transaction details	App		Dettagli transazione
+Transaction resumed.	App		Transazione ripresa.
+Transaction suspended.	App		Transazione sospesa.
+Trying the transaction again.	App		Nuovo tentativo avviato.
+Trying the transaction again…	App		Nuovo tentativo della transazione…
+{0, plural, =0{Receipts up to date.} one{One new receipt.} other{# new receipts.}}	App		{0, plural, =0{Ricevute aggiornate.} one{Una nuova ricevuta.} other{# nuove ricevute.}}
+%host% answered with HTTP status %status%.	Formatting		%host% ha risposto con lo stato HTTP %status%.
+Error code: %codes%	Formatting		Codice di errore: %codes%
+Last attempt: %date%	Formatting		Ultimo tentativo: %date%
+Something went wrong inside the wallet.	Formatting		Qualcosa non ha funzionato all'interno del portafoglio.
+The amount is above what the exchange allows without an identity check.	Formatting		L'importo supera quello che l'exchange consente senza una verifica dell'identità.
+The bank cancelled the withdrawal.	Formatting		La banca ha annullato il prelievo.
+The exchange cannot be reached at the moment.	Formatting		Al momento l'exchange non è raggiungibile.
+The exchange has no coins for this amount at the moment.	Formatting		Al momento l'exchange non ha monete per questo importo.
+The link is no longer valid: it was already used, or it expired.	Formatting		Il link non è più valido: è già stato usato oppure è scaduto.
+The merchant no longer has this order.	Formatting		L'esercente non ha più questo ordine.
+The merchant's server reported an error.	Formatting		Il server dell'esercente ha segnalato un errore.
+The server answered with HTTP status %status%.	Formatting		Il server ha risposto con lo stato HTTP %status%.
+The server did not answer in time. Check your internet connection and try again.	Formatting		Il server non ha risposto in tempo. Controlla la connessione a internet e riprova.
+The transaction is suspended: Resume makes the wallet try again.	Formatting		La transazione è sospesa: con Riprendi il portafoglio ci riprova.
+The wallet keeps trying by itself.	Formatting		Il portafoglio continua a riprovare da solo.
+Trying again after an error	Formatting		Nuovo tentativo dopo un errore
+A GNU Taler transaction saved by SkeiWallet	ReceiptWriter		Una transazione GNU Taler salvata da SkeiWallet
+Amount	ReceiptWriter		Importo
+Amount:	ReceiptWriter		Importo:
+Charged:	ReceiptWriter		Addebitato:
+Currency	ReceiptWriter		Valuta
+Date	ReceiptWriter		Data
+Date:	ReceiptWriter		Data:
+Description	ReceiptWriter		Descrizione
+Description:	ReceiptWriter		Descrizione:
+Exchange:	ReceiptWriter		Exchange:
+Fees:	ReceiptWriter		Commissioni:
+From or to	ReceiptWriter		Da o verso
+Merchant:	ReceiptWriter		Esercente:
+Received:	ReceiptWriter		Ricevuto:
+Taler receipt	ReceiptWriter		Ricevuta Taler
+To account:	ReceiptWriter		Sul conto:
+Transaction ID:	ReceiptWriter		ID transazione:
+Type	ReceiptWriter		Tipo
+Folder for the receipts	SettingsWindow		Cartella delle ricevute
+Receipts	SettingsWindow		Ricevute
+Save a receipt file for every completed transaction	SettingsWindow		Salva un file di ricevuta per ogni transazione completata
+Tracker shows the receipts with their date, amount, merchant and currency, and finds them with queries. Opening one shows the transaction. The receipts tell what you bought: keep the folder private.	SettingsWindow		Tracker mostra le ricevute con data, importo, esercente e valuta, e le trova con le query. Aprendone una si vede la transazione. Le ricevute dicono cosa hai comprato: tieni la cartella privata.
+Attempts:	TransactionWindow		Tentativi:
+Next attempt:	TransactionWindow		Prossimo tentativo:
+Resume	TransactionWindow		Riprendi
+Suspend	TransactionWindow		Sospendi
+Try again now	TransactionWindow		Riprova ora
+The server answered with an error.	Formatting		Il server ha risposto con un errore.

@@ -35,7 +35,9 @@ AppSettings::AppSettings()
 	autoBackup(true),
 	backupFolder(DefaultBackupFolder()),
 	backupKeep(10),
-	notifications(true)
+	notifications(true),
+	receipts(false),
+	receiptsFolder(DefaultReceiptsFolder())
 {
 }
 
@@ -51,6 +53,17 @@ AppSettings::DefaultBackupFolder()
 }
 
 
+/*static*/ BString
+AppSettings::DefaultReceiptsFolder()
+{
+	BPath path;
+	if (find_directory(B_USER_DIRECTORY, &path) != B_OK)
+		return "/boot/home/Taler receipts";
+	path.Append("Taler receipts");
+	return path.Path();
+}
+
+
 void
 AppSettings::Archive(BMessage& message) const
 {
@@ -59,6 +72,8 @@ AppSettings::Archive(BMessage& message) const
 	message.AddString("backupFolder", backupFolder);
 	message.AddInt32("backupKeep", backupKeep);
 	message.AddBool("notifications", notifications);
+	message.AddBool("receipts", receipts);
+	message.AddString("receiptsFolder", receiptsFolder);
 }
 
 
@@ -75,6 +90,11 @@ AppSettings::Unarchive(const BMessage& message)
 	if (backupKeep > kMaxBackupKeep)
 		backupKeep = kMaxBackupKeep;
 	notifications = message.GetBool("notifications", notifications);
+	receipts = message.GetBool("receipts", receipts);
+	receiptsFolder = message.GetString("receiptsFolder",
+		receiptsFolder.String());
+	if (receiptsFolder.IsEmpty())
+		receiptsFolder = DefaultReceiptsFolder();
 }
 
 

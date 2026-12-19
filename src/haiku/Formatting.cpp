@@ -24,12 +24,22 @@ static const char* const kMinusSign = "\xE2\x88\x92";
 
 // TalerErrorCode values with a dedicated explanation (taler-error-codes.ts)
 static const int64 kErrorExchangeProtocolVersionIncompatible = 7000;
+static const int64 kErrorUnexpectedException = 7001;
 static const int64 kErrorReceivedMalformedResponse = 7002;
 static const int64 kErrorNetworkError = 7003;
 static const int64 kErrorHttpRequestThrottled = 7004;
 static const int64 kErrorUnexpectedRequestError = 7005;
 	// also what a failed DNS lookup or refused connection ends up as
+static const int64 kErrorDenominationsInsufficient = 7006;
+static const int64 kErrorWithdrawalAbortedByBank = 7012;
+static const int64 kErrorRequestTimeout = 7013;
 static const int64 kErrorOrderAlreadyClaimed = 7014;
+static const int64 kErrorMerchantServerError = 7022;
+static const int64 kErrorExchangeUnavailable = 7032;
+static const int64 kErrorPeerPullPurseGone = 7041;
+static const int64 kErrorOrderGone = 7044;
+static const int64 kErrorKycLimitExceeded = 7054;
+static const int64 kErrorPeerPushPurseGone = 7058;
 static const int64 kErrorDepositInsufficientBalance = 7026;
 static const int64 kErrorPeerPushInsufficientBalance = 7027;
 static const int64 kErrorPeerPullInsufficientBalance = 7028;
@@ -246,6 +256,8 @@ TransactionStateLabel(const TransactionSummary& transaction)
 			return B_TRANSLATE("Waiting for the recipient");
 		if (transaction.type == "peer-pull-credit" && minor == "ready")
 			return B_TRANSLATE("Waiting for the payer");
+		if (transaction.lastError.IsSet())
+			return B_TRANSLATE("Trying again after an error");
 		return B_TRANSLATE("In progress");
 	}
 	if (major == "dialog")
@@ -293,6 +305,30 @@ ErrorExplanation(int64 code)
 		case kErrorUnexpectedRequestError:
 			return B_TRANSLATE("The server could not be reached. Check your "
 				"internet connection and try again.");
+		case kErrorRequestTimeout:
+			return B_TRANSLATE("The server did not answer in time. Check "
+				"your internet connection and try again.");
+		case kErrorUnexpectedException:
+			return B_TRANSLATE("Something went wrong inside the wallet.");
+		case kErrorDenominationsInsufficient:
+			return B_TRANSLATE("The exchange has no coins for this amount at "
+				"the moment.");
+		case kErrorWithdrawalAbortedByBank:
+			return B_TRANSLATE("The bank cancelled the withdrawal.");
+		case kErrorMerchantServerError:
+			return B_TRANSLATE("The merchant's server reported an error.");
+		case kErrorExchangeUnavailable:
+			return B_TRANSLATE("The exchange cannot be reached at the "
+				"moment.");
+		case kErrorPeerPullPurseGone:
+		case kErrorPeerPushPurseGone:
+			return B_TRANSLATE("The link is no longer valid: it was already "
+				"used, or it expired.");
+		case kErrorOrderGone:
+			return B_TRANSLATE("The merchant no longer has this order.");
+		case kErrorKycLimitExceeded:
+			return B_TRANSLATE("The amount is above what the exchange allows "
+				"without an identity check.");
 		case kErrorHttpRequestThrottled:
 			return B_TRANSLATE("The server is busy. Please try again in a few "
 				"minutes.");
@@ -317,4 +353,70 @@ ErrorExplanation(int64 code)
 		default:
 			return B_TRANSLATE("The operation could not be completed.");
 	}
+}
+
+
+BString
+TransactionProblemText(const TransactionSummary& transaction)
+{
+	const TransactionError* problem = transaction.Problem();
+	if (problem == NULL)
+		return BString();
+
+	// the server answered, with an error: not a connection problem
+	int64 code = problem->MainCode();
+	BString text(problem->httpStatus != 0 && (code == kErrorNetworkError
+			|| code == kErrorUnexpectedRequestError)
+		? BString(B_TRANSLATE("The server answered with an error."))
+		: ErrorExplanation(code));
+	const std::string& major = transaction.stateMajor;
+	if (problem != &transaction.lastError)
+		return text;
+	if (major == "suspended" || major == "suspended-aborting"
+		|| major == "suspended-finalizing") {
+		text << " " << B_TRANSLATE("The transaction is suspended: Resume "
+			"makes the wallet try again.");
+	} else if (major == "pending" || major == "aborting"
+		|| major == "finalizing") {
+		text << " " << B_TRANSLATE("The wallet keeps trying by itself.");
+	}
+	return text;
+}
+
+
+BString
+ErrorDetailsText(const TransactionError& error)
+{
+	BString codes;
+	codes << error.code;
+	if (error.innerCode != 0 && error.innerCode != error.code)
+		codes << " / " << error.innerCode;
+	if (error.serverCode != 0)
+		codes << " / " << error.serverCode;
+	BString text(B_TRANSLATE("Error code: %codes%"));
+	text.ReplaceFirst("%codes%", codes);
+
+	if (error.httpStatus != 0) {
+		BString status;
+		status << error.httpStatus;
+		BString answer(error.requestUrl.empty()
+			? B_TRANSLATE("The server answered with HTTP status %status%.")
+			: B_TRANSLATE("%host% answered with HTTP status %status%."));
+		answer.ReplaceFirst("%status%", status);
+		answer.ReplaceFirst("%host%", HostOf(error.requestUrl));
+		text << "\n" << answer;
+	}
+
+	// the most specific message: the server's, then wallet-core's
+	const std::string& hint = !error.serverHint.empty() ? error.serverHint
+		: !error.innerHint.empty() ? error.innerHint : error.hint;
+	if (!hint.empty())
+		text << "\n" << hint.c_str();
+	if (error.when > 0) {
+		BString when(B_TRANSLATE("Last attempt: %date%"));
+		when.ReplaceFirst("%date%",
+			FormatDateTime(static_cast<time_t>(error.when)));
+		text << "\n" << when;
+	}
+	return text;
 }

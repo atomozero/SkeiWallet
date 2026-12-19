@@ -46,6 +46,10 @@ static const int64 kTransportErrorCode = -1;
 // is older than the operation (e.g. preparePayForUriV2 on 1.2.x).
 static const int64 kOperationUnknownErrorCode = 7007;
 
+// TalerErrorCode WALLET_TRANSACTION_NOT_FOUND: deleted, or from another
+// wallet.
+static const int64 kTransactionNotFoundCode = 7052;
+
 // TalerErrorCode WALLET_EXCHANGE_ENTRY_USED: coins or transactions still
 // depend on the exchange the wallet was asked to forget.
 static const int64 kExchangeInUseErrorCode = 7033;
@@ -101,6 +105,18 @@ public:
 			void				DeleteTransaction(const std::string& transactionId,
 									ResultHandler handler);
 			void				AbortTransaction(const std::string& transactionId,
+									ResultHandler handler);
+			// Only for the actions the transaction offers (txActions):
+			// "suspend" stops wallet-core working on it until "resume";
+			// "retry" makes it try again now instead of waiting.
+			void				SuspendTransaction(
+									const std::string& transactionId,
+									ResultHandler handler);
+			void				ResumeTransaction(
+									const std::string& transactionId,
+									ResultHandler handler);
+			void				RetryTransaction(
+									const std::string& transactionId,
 									ResultHandler handler);
 
 			void				ListExchanges(ResultHandler handler);

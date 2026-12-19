@@ -36,6 +36,9 @@ static const uint32 kMsgCheckRefundClicked = 'ckrc';
 static const uint32 kMsgAbortClicked = 'abcl';
 static const uint32 kMsgDeleteClicked = 'dlcl';
 static const uint32 kMsgVerifyIdentity = 'vfid';
+static const uint32 kMsgSuspendClicked = 'spcl';
+static const uint32 kMsgResumeClicked = 'rmcl';
+static const uint32 kMsgRetryClicked = 'rtcl';
 
 static const float kNoteWidth = 34;
 	// in ems
@@ -141,6 +144,24 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 				.String());
 	}
 
+	// wallet-core keeps trying a transaction that ran into an error
+	const TransactionError* problem = transaction.Problem();
+	// a suspended transaction is not tried again until it is resumed
+	bool retrying = problem == &transaction.lastError
+		&& (transaction.stateMajor == "pending"
+			|| transaction.stateMajor == "aborting"
+			|| transaction.stateMajor == "finalizing");
+	if (retrying && transaction.retryCounter > 0) {
+		BString attempts;
+		attempts << transaction.retryCounter;
+		details->AddRow(B_TRANSLATE("Attempts:"), attempts.String());
+	}
+	if (retrying && transaction.nextRetry > 0) {
+		details->AddRow(B_TRANSLATE("Next attempt:"),
+			FormatDateTime(static_cast<time_t>(transaction.nextRetry))
+				.String());
+	}
+
 	// raw: what the merchant receives or the bank sent; effective: what
 	// actually leaves or enters the wallet
 	details->AddSeparator();
@@ -181,6 +202,30 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 	const char* identityNote = IdentityCheckNote(transaction);
 	if (identityNote != NULL)
 		builder.Add(CreateWrappedText(identityNote, kNoteWidth, false));
+	if (problem != NULL) {
+		builder.Add(CreateWrappedText(
+			TransactionProblemText(transaction).String(), kNoteWidth, false));
+		builder.Add(CreateWrappedText(
+			ErrorDetailsText(*problem).String(), kNoteWidth, true));
+	}
+
+	// what can be done to the transaction itself; with any of these the
+	// buttons take two rows, or the window grows too wide
+	bool offersRetry = transaction.HasAction("retry") && (problem != NULL
+		|| transaction.stateMajor == "failed"
+		|| transaction.stateMajor == "aborted");
+	BButton* retryButton = offersRetry
+		? new BButton("retry", B_TRANSLATE("Try again now"),
+			new BMessage(kMsgRetryClicked))
+		: NULL;
+	BButton* pauseButton = NULL;
+	if (transaction.HasAction("resume")) {
+		pauseButton = new BButton("resume", B_TRANSLATE("Resume"),
+			new BMessage(kMsgResumeClicked));
+	} else if (transaction.HasAction("suspend")) {
+		pauseButton = new BButton("suspend", B_TRANSLATE("Suspend"),
+			new BMessage(kMsgSuspendClicked));
+	}
 
 	BGroupLayout* buttons;
 	builder.AddGroup(B_HORIZONTAL)
@@ -214,6 +259,17 @@ TransactionWindow::TransactionWindow(const TransactionSummary& transaction,
 			new BMessage(kMsgCheckRefundClicked)));
 	}
 	buttons->AddItem(BSpaceLayoutItem::CreateGlue());
+
+	if (retryButton != NULL || pauseButton != NULL) {
+		builder.AddGroup(B_HORIZONTAL)
+			.GetLayout(&buttons)
+		.End();
+		if (retryButton != NULL)
+			buttons->AddView(retryButton);
+		if (pauseButton != NULL)
+			buttons->AddView(pauseButton);
+		buttons->AddItem(BSpaceLayoutItem::CreateGlue());
+	}
 
 	// "abort" stops a transaction that is still running, such as a
 	// payment awaiting confirmation; "delete" only removes history.
@@ -267,6 +323,15 @@ TransactionWindow::MessageReceived(BMessage* message)
 			break;
 		case kMsgDeleteClicked:
 			_SendAction(kMsgDeleteTransaction);
+			break;
+		case kMsgSuspendClicked:
+			_SendAction(kMsgSuspendTransaction);
+			break;
+		case kMsgResumeClicked:
+			_SendAction(kMsgResumeTransaction);
+			break;
+		case kMsgRetryClicked:
+			_SendAction(kMsgRetryTransaction);
 			break;
 		default:
 			BWindow::MessageReceived(message);

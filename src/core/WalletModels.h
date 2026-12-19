@@ -49,6 +49,33 @@ struct BankTransfer {
 };
 
 
+// A TalerErrorDetail of a transaction: why its last attempt failed, or
+// why it was aborted or failed for good.
+struct TransactionError {
+								TransactionError();
+
+			bool				IsSet() const { return code != 0; }
+			// The error that says what went wrong: wallet-core wraps the
+			// exchange's or merchant's error in "pending operation failed".
+			int64				MainCode() const;
+
+			int64				code;
+				// TalerErrorCode, 0 if there is no error
+			std::string			hint;
+			int64				when;
+				// seconds since the epoch, 0 if unknown
+			int64				innerCode;
+			std::string			innerHint;
+				// innerError: what wallet-core ran into
+			int32				httpStatus;
+				// the server's answer, 0 if there was none
+			std::string			requestUrl;
+			int64				serverCode;
+			std::string			serverHint;
+				// the server's own error (errorResponse), if it sent one
+};
+
+
 struct TransactionSummary {
 								TransactionSummary();
 
@@ -87,8 +114,20 @@ struct TransactionSummary {
 			BankTransfer		kycTransfer;
 				// identity check by a small transfer from the user's
 				// account ("kyc-auth")
+			TransactionError	lastError;
+				// the last attempt failed; wallet-core tries again
+			TransactionError	abortReason;
+			TransactionError	failReason;
+			int32				retryCounter;
+			int64				nextRetry;
+				// seconds since the epoch, 0 if unknown or never
 
 			bool				HasAction(const std::string& action) const;
+			// The error the user should know about in the current state,
+			// or NULL: why it failed or was aborted, or what keeps a
+			// pending transaction from going on. An abort the user asked
+			// for is not one.
+			const TransactionError* Problem() const;
 };
 
 

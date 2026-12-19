@@ -1,4 +1,4 @@
-1	English	application/x-vnd.SkeiWallet	1739922525
+1	English	application/x-vnd.SkeiWallet	4204988729
 Show link…	TransactionWindow		Show link…
 IBAN:	DepositWindow		IBAN:
 Link:	ShareLinkWindow		Link:
@@ -513,3 +513,59 @@ Notifications	SettingsWindow		Notifications
 Open folder	SettingsWindow		Open folder
 Settings	SettingsWindow		Settings
 Show a notification when money arrives, a transfer completes or a transaction fails	SettingsWindow		Show a notification when money arrives, a transfer completes or a transaction fails
+Resuming the transaction…	App		Resuming the transaction…
+Suspending the transaction…	App		Suspending the transaction…
+Taler receipt	App		Taler receipt
+The receipts could not be written: %error%.	App		The receipts could not be written: %error%.
+The receipts could not be written: the wallet did not list the transactions.	App		The receipts could not be written: the wallet did not list the transactions.
+The transaction of this receipt is no longer in the wallet.	App		The transaction of this receipt is no longer in the wallet.
+Transaction details	App		Transaction details
+Transaction resumed.	App		Transaction resumed.
+Transaction suspended.	App		Transaction suspended.
+Trying the transaction again.	App		Trying the transaction again.
+Trying the transaction again…	App		Trying the transaction again…
+{0, plural, =0{Receipts up to date.} one{One new receipt.} other{# new receipts.}}	App		{0, plural, =0{Receipts up to date.} one{One new receipt.} other{# new receipts.}}
+%host% answered with HTTP status %status%.	Formatting		%host% answered with HTTP status %status%.
+Error code: %codes%	Formatting		Error code: %codes%
+Last attempt: %date%	Formatting		Last attempt: %date%
+Something went wrong inside the wallet.	Formatting		Something went wrong inside the wallet.
+The amount is above what the exchange allows without an identity check.	Formatting		The amount is above what the exchange allows without an identity check.
+The bank cancelled the withdrawal.	Formatting		The bank cancelled the withdrawal.
+The exchange cannot be reached at the moment.	Formatting		The exchange cannot be reached at the moment.
+The exchange has no coins for this amount at the moment.	Formatting		The exchange has no coins for this amount at the moment.
+The link is no longer valid: it was already used, or it expired.	Formatting		The link is no longer valid: it was already used, or it expired.
+The merchant no longer has this order.	Formatting		The merchant no longer has this order.
+The merchant's server reported an error.	Formatting		The merchant's server reported an error.
+The server answered with HTTP status %status%.	Formatting		The server answered with HTTP status %status%.
+The server did not answer in time. Check your internet connection and try again.	Formatting		The server did not answer in time. Check your internet connection and try again.
+The transaction is suspended: Resume makes the wallet try again.	Formatting		The transaction is suspended: Resume makes the wallet try again.
+The wallet keeps trying by itself.	Formatting		The wallet keeps trying by itself.
+Trying again after an error	Formatting		Trying again after an error
+A GNU Taler transaction saved by SkeiWallet	ReceiptWriter		A GNU Taler transaction saved by SkeiWallet
+Amount	ReceiptWriter		Amount
+Amount:	ReceiptWriter		Amount:
+Charged:	ReceiptWriter		Charged:
+Currency	ReceiptWriter		Currency
+Date	ReceiptWriter		Date
+Date:	ReceiptWriter		Date:
+Description	ReceiptWriter		Description
+Description:	ReceiptWriter		Description:
+Exchange:	ReceiptWriter		Exchange:
+Fees:	ReceiptWriter		Fees:
+From or to	ReceiptWriter		From or to
+Merchant:	ReceiptWriter		Merchant:
+Received:	ReceiptWriter		Received:
+Taler receipt	ReceiptWriter		Taler receipt
+To account:	ReceiptWriter		To account:
+Transaction ID:	ReceiptWriter		Transaction ID:
+Type	ReceiptWriter		Type
+Folder for the receipts	SettingsWindow		Folder for the receipts
+Receipts	SettingsWindow		Receipts
+Save a receipt file for every completed transaction	SettingsWindow		Save a receipt file for every completed transaction
+Tracker shows the receipts with their date, amount, merchant and currency, and finds them with queries. Opening one shows the transaction. The receipts tell what you bought: keep the folder private.	SettingsWindow		Tracker shows the receipts with their date, amount, merchant and currency, and finds them with queries. Opening one shows the transaction. The receipts tell what you bought: keep the folder private.
+Attempts:	TransactionWindow		Attempts:
+Next attempt:	TransactionWindow		Next attempt:
+Resume	TransactionWindow		Resume
+Suspend	TransactionWindow		Suspend
+Try again now	TransactionWindow		Try again now
+The server answered with an error.	Formatting		The server answered with an error.
