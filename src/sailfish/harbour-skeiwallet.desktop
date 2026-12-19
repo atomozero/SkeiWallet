@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=harbour-skeiwallet
+Exec=harbour-skeiwallet
+Name=SkeiWallet
+Comment=GNU Taler wallet
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=org.skeiwallet
+ApplicationName=harbour-skeiwallet

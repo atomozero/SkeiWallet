@@ -2,3 +2,12 @@ objects/
 objects.*/
 tests/objects/
 *.o
+# Sailfish OS builds (mb2) in src/sailfish
+src/sailfish/.mb2/
+src/sailfish/RPMS/
+src/sailfish/Makefile
+src/sailfish/moc_*
+src/sailfish/documentation.list
+src/sailfish/harbour-skeiwallet
+src/sailfish/.qmake.stash
+__pycache__/

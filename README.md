@@ -271,6 +271,39 @@ at the same time.
 A binary built this way contains AGPL code and must be distributed under
 the AGPL (see [License](#license)).
 
+### Sailfish OS (prototype)
+
+`src/sailfish` is a first Sailfish OS version, in Qt Quick with Silica:
+it opens the built-in wallet-core and shows the balance. It shares the
+portable core with the Haiku application. It is built with the Sailfish
+OS Platform SDK (targets `SailfishOS-5.1.0.11-aarch64` or `-armv7hl`).
+
+quickjs-tart builds in the target with meson, ninja and cmake from the
+target's repositories. c-ares must be built into the library, or the
+package needs a `libc_ares.so` that Sailfish OS does not have: in
+`subprojects/curl/meson.build`, add `'CARES_STATIC' : true`,
+`'CARES_STATIC_PIC' : true` and `'CARES_SHARED' : false` to the c-ares
+options. Then, inside the SDK:
+
+```
+cd /path/to/quickjs-tart
+sb2 -t SailfishOS-5.1.0.11-aarch64.default meson setup build-aarch64 --buildtype=release
+sb2 -t SailfishOS-5.1.0.11-aarch64.default ninja -C build-aarch64
+
+mkdir build-aarch64 && cd build-aarch64      # one directory per target
+QTART=/path/to/quickjs-tart QTART_BUILD=/path/to/quickjs-tart/build-aarch64 \
+   mb2 -t SailfishOS-5.1.0.11-aarch64 build /path/to/SkeiWallet/src/sailfish
+```
+
+The package is written to `RPMS/` in the build directory. Do not build
+two targets in the same directory: mb2 would reuse the other target's
+object files.
+
+The package keeps `libtalerwalletcore.so` in
+`/usr/share/harbour-skeiwallet/lib` and the coins in
+`~/.local/share/org.skeiwallet/harbour-skeiwallet/wallet.sqlite3`. Like
+the Haiku build with the built-in wallet-core, it contains AGPL code.
+
 ### Tests
 
 ```
@@ -342,6 +375,11 @@ Version 0.1, in development.
   copy of a wallet replaced the database and kept the old one; a
   backup wallet-core could not open was set aside and the old wallet put
   back; files that are not wallets were refused.
+* **Sailfish OS** (prototype): built with the Platform SDK for
+  Sailfish OS 5.1.0.11, aarch64 and armv7hl. In the SDK, under emulation,
+  the unit checks pass, the built-in wallet-core 1.6.52-187 opens a new
+  wallet and adds the demo exchange over HTTPS, and the application's
+  wallet bridge reads the balance. Not yet run on a phone.
 * **Known issue**: with a separate wallet service, restoring goes through
   wallet-core's `importDbFromFile`. With `taler-wallet-cli` 1.6.52-187 on
   Haiku that failed for one wallet (`FOREIGN KEY constraint failed`);
@@ -366,6 +404,7 @@ Source layout:
 src/core/                  portable C++11 core (no Be API), including the
                            texts the user reads (WalletText, TextLocale)
 src/haiku/                 Haiku application: windows, resources, Makefile
+src/sailfish/              Sailfish OS application (prototype): QML, RPM spec
 src/thirdparty/qrcodegen/  QR code generator by Project Nayuki (MIT)
 tests/                     unit tests, socket tests, fake wallet service
 artwork/                   icon generator
