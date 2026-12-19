@@ -26,11 +26,12 @@ endif
 
 CORE_SOURCES := $(CORE)/Amount.cpp $(CORE)/JsonValue.cpp $(CORE)/MarkdownText.cpp \
 	$(CORE)/Payto.cpp $(CORE)/Spending.cpp \
-	$(CORE)/TalerUri.cpp \
+	$(CORE)/TalerUri.cpp $(CORE)/TextLocale.cpp \
 	$(CORE)/WalletClient.cpp $(CORE)/WalletModels.cpp \
 	$(CORE)/HistoryCsv.cpp $(CORE)/Notifications.cpp $(CORE)/Receipts.cpp \
 	$(CORE)/WalletFiles.cpp \
-	$(CORE)/WalletSocketCodec.cpp $(CORE)/SocketTransport.cpp
+	$(CORE)/WalletSocketCodec.cpp $(CORE)/SocketTransport.cpp \
+	$(CORE)/WalletText.cpp
 CORE_OBJECTS := $(patsubst $(CORE)/%.cpp,$(OBJDIR)/%.o,$(CORE_SOURCES))
 
 all: $(OBJDIR)/CoreTest $(OBJDIR)/SocketTest

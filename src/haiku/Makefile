@@ -52,10 +52,12 @@ SRCS = \
 	$(CORE)/Spending.cpp \
 	$(CORE)/SocketTransport.cpp \
 	$(CORE)/TalerUri.cpp \
+	$(CORE)/TextLocale.cpp \
 	$(CORE)/WalletClient.cpp \
 	$(CORE)/WalletFiles.cpp \
 	$(CORE)/WalletModels.cpp \
 	$(CORE)/WalletSocketCodec.cpp \
+	$(CORE)/WalletText.cpp \
 	../thirdparty/qrcodegen/qrcodegen.cpp
 
 # Built-in wallet-core: "make QTART=<quickjs-tart source tree>", with

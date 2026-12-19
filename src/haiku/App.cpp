@@ -137,6 +137,8 @@ App::App()
 	fConnectAttempts(0),
 	fRetryScheduled(false)
 {
+	InstallTextLocale();
+
 	// Same variable as taler-wallet-cli --wallet-connection.
 	const char* socketPath = getenv("TALER_WALLET_CONNECTION");
 	fSocketChosen = socketPath != NULL && socketPath[0] != '\0';

@@ -85,6 +85,7 @@ Quello che **si può** costruire oggi, ed è coerente con le proposte 1, 3 e 4,
 +-----------------------------v--------------------------------+
 |  Core portabile (C++11, senza Be API)  src/core/             |
 |  WalletClient · WalletModels · Amount · TalerUri · JsonValue |
+|  WalletText (testi per l'utente) · TextLocale (traduzioni)   |
 |  WalletTransport  <-- SocketTransport   (oggi)               |
 |                   <-- EmbeddedTransport (libtalerwalletcore) |
 |                   <-- [futuro: backend euro digitale]        |

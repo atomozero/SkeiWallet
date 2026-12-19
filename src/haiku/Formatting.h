@@ -19,6 +19,11 @@
 class JsonValue;
 
 
+// The user-visible texts of the core (WalletText.h) as BStrings, with
+// Haiku's catalogs and locale preferences. Call InstallTextLocale() once,
+// when the application starts.
+void InstallTextLocale();
+
 // "1.234,50 EUR" with the separators of the user's locale.
 BString FormatAmount(const Amount& amount);
 // The number alone, with at least minDecimals decimals: "1.234,5".

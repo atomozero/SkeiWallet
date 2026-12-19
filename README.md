@@ -303,7 +303,7 @@ internet access and libtalerwalletcore (`QTART_BUILD` if it is not in
 Version 0.1, in development.
 
 * **Portable core** (`src/core`): builds without warnings with
-  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 627
+  `-Wall -Wextra -Werror` on Haiku R1/beta6 (gcc 15.3) and Linux; 670
   unit checks pass, clean under ASan/UBSan and TSan on Linux.
 * **Haiku x86_64** (R1/beta6, in QEMU), tested with real money from the
   GNU Taler demo (KUDOS) against wallet-core 1.2.1 and 1.6.52-187:
@@ -363,7 +363,8 @@ Version 0.1, in development.
 Source layout:
 
 ```
-src/core/                  portable C++11 core (no Be API)
+src/core/                  portable C++11 core (no Be API), including the
+                           texts the user reads (WalletText, TextLocale)
 src/haiku/                 Haiku application: windows, resources, Makefile
 src/thirdparty/qrcodegen/  QR code generator by Project Nayuki (MIT)
 tests/                     unit tests, socket tests, fake wallet service

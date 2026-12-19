@@ -7,8 +7,9 @@
 #define CORE_DEFS_H
 
 
-// The portable core builds on Haiku/RenkuOS and, for unit tests only, on
-// other POSIX systems. On Haiku the real SupportDefs.h is used.
+// The portable core builds on Haiku/RenkuOS and on other POSIX systems
+// (unit tests, and user interfaces for other platforms). On Haiku the
+// real SupportDefs.h is used.
 #ifdef __HAIKU__
 #	include <SupportDefs.h>
 #else

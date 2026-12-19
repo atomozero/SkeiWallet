@@ -27,10 +27,12 @@
 #include "Receipts.h"
 #include "Spending.h"
 #include "TalerUri.h"
+#include "TextLocale.h"
 #include "WalletClient.h"
 #include "WalletFiles.h"
 #include "WalletModels.h"
 #include "WalletSocketCodec.h"
+#include "WalletText.h"
 
 
 static int32 sFailures = 0;
@@ -1771,6 +1773,153 @@ TestReceipts()
 }
 
 
+// A locale with Italian separators, a fixed date and one translation, to
+// see that WalletText goes through the installed TextLocale.
+class TestTextLocale : public TextLocale {
+public:
+	virtual const char* Translate(const char* text, const char* context) const
+	{
+		if (strcmp(context, "Formatting") == 0
+			&& strcmp(text, "Completed") == 0) {
+			return "Completata";
+		}
+		return text;
+	}
+
+	virtual std::string DecimalSeparator() const
+	{
+		return ",";
+	}
+
+	virtual std::string GroupSeparator() const
+	{
+		return "\xE2\x80\xAF";
+			// U+202F NARROW NO-BREAK SPACE: longer than one byte
+	}
+
+	virtual std::string FormatDateTime(time_t time) const
+	{
+		char text[32];
+		snprintf(text, sizeof(text), "day %lld", static_cast<long long>(time));
+		return text;
+	}
+};
+
+
+static void
+TestWalletText()
+{
+	Amount amount;
+	Amount::Parse("EUR:1234.5", amount);
+
+	// the built-in locale
+	CHECK_EQUAL(WalletText::FormatAmount(amount), "1234.50 EUR");
+	CHECK_EQUAL(WalletText::FormatSignedAmount(amount, false),
+		"\xE2\x88\x92" "1234.50 EUR");
+	CHECK_EQUAL(WalletText::FormatSignedAmount(amount, true), "+1234.50 EUR");
+	CHECK_EQUAL(WalletText::FormatSignedAmount(Amount::Zero("EUR"), true),
+		"0.00 EUR");
+	CHECK_EQUAL(WalletText::FormatAmountString("not an amount"),
+		"not an amount");
+	CHECK_EQUAL(WalletText::AmountInputExample(), "12.50");
+	CHECK_EQUAL(WalletText::AmountInputText("EUR:1.5"), "1.5");
+	CHECK_EQUAL(WalletText::AmountInputText("EUR"), "");
+	CHECK_EQUAL(WalletText::FormatDateTime(0), "");
+	CHECK(WalletText::FormatDateTime(1796990000).length() == 16);
+	CHECK_EQUAL(WalletText::HostOf("https://exchange.demo.taler.net/keys"),
+		"exchange.demo.taler.net");
+	CHECK_EQUAL(WalletText::HostOf("exchange.example"), "exchange.example");
+
+	Amount typed;
+	CHECK(WalletText::ParseAmountInput("12.5", "EUR", typed));
+	CHECK_EQUAL(typed.ToString(), "EUR:12.5");
+	CHECK(!WalletText::ParseAmountInput("0", "EUR", typed));
+	CHECK(!WalletText::ParseAmountInput("abc", "EUR", typed));
+
+	TransactionSummary transaction;
+	transaction.type = "payment";
+	transaction.stateMajor = "done";
+	CHECK_EQUAL(WalletText::TransactionTypeLabel("internal-withdrawal"),
+		"Withdrawal");
+	CHECK_EQUAL(WalletText::TransactionTypeLabel("something-new"),
+		"something-new");
+	CHECK_EQUAL(WalletText::TransactionStateLabel(transaction), "Completed");
+	CHECK(!WalletText::TransactionNeedsAttention(transaction));
+	CHECK_EQUAL(WalletText::TransactionProblemText(transaction), "");
+
+	transaction.stateMajor = "dialog";
+	CHECK(WalletText::TransactionNeedsAttention(transaction));
+	transaction.stateMajor = "pending";
+	transaction.stateMinor = "exchange-wait-reserve";
+	CHECK_EQUAL(WalletText::TransactionStateLabel(transaction),
+		"Waiting for the bank transfer");
+	CHECK(!WalletText::TransactionNeedsAttention(transaction));
+	transaction.transfer.payto = "payto://iban/DE00?receiver-name=Exchange";
+	CHECK(WalletText::TransactionNeedsAttention(transaction));
+
+	// an error the wallet keeps trying again after
+	transaction.stateMinor = "submit-payment";
+	transaction.lastError.code = 7021;
+	transaction.lastError.innerCode = 7005;
+	transaction.lastError.httpStatus = 502;
+	transaction.lastError.requestUrl = "https://backend.example/orders/1/pay";
+	transaction.lastError.serverCode = 2251;
+	transaction.lastError.serverHint = "exchange did not answer in time";
+	transaction.lastError.innerHint = "unexpected error";
+	transaction.lastError.when = 1796990000;
+	CHECK_EQUAL(WalletText::TransactionStateLabel(transaction),
+		"Trying again after an error");
+	CHECK_EQUAL(WalletText::TransactionProblemText(transaction),
+		"The server answered with an error. "
+		"The wallet keeps trying by itself.");
+	transaction.stateMajor = "suspended";
+	CHECK_EQUAL(WalletText::TransactionProblemText(transaction),
+		"The server answered with an error. The transaction is suspended: "
+		"Resume makes the wallet try again.");
+	CHECK_EQUAL(WalletText::ErrorExplanation(7013),
+		"The server did not answer in time. Check your internet connection "
+		"and try again.");
+	CHECK_EQUAL(WalletText::ErrorExplanation(123456),
+		"The operation could not be completed.");
+
+	// the platform's locale
+	TestTextLocale testLocale;
+	SetTextLocale(&testLocale);
+	CHECK_EQUAL(WalletText::FormatAmount(amount),
+		"1\xE2\x80\xAF" "234,50 EUR");
+	Amount::Parse("EUR:1234567", amount);
+	CHECK_EQUAL(WalletText::FormatAmountNumber(amount, 0),
+		"1\xE2\x80\xAF" "234\xE2\x80\xAF" "567");
+	Amount::Parse("EUR:123", amount);
+	CHECK_EQUAL(WalletText::FormatAmountNumber(amount, 0), "123");
+	CHECK_EQUAL(WalletText::AmountInputExample(), "12,50");
+	CHECK_EQUAL(WalletText::AmountInputText("EUR:1.5"), "1,5");
+	CHECK(WalletText::ParseAmountInput("1\xE2\x80\xAF" "234,5", "EUR",
+		typed));
+	CHECK_EQUAL(typed.ToString(), "EUR:1234.5");
+	CHECK(!WalletText::ParseAmountInput("1.5", "EUR", typed));
+	CHECK_EQUAL(WalletText::FormatDateTime(42), "day 42");
+	transaction.stateMajor = "done";
+	CHECK_EQUAL(WalletText::TransactionStateLabel(transaction), "Completata");
+	CHECK_EQUAL(WalletText::ErrorDetailsText(transaction.lastError),
+		"Error code: 7021 / 7005 / 2251\n"
+		"backend.example answered with HTTP status 502.\n"
+		"exchange did not answer in time\n"
+		"Last attempt: day 1796990000");
+
+	TransactionError plain;
+	plain.code = 7003;
+	plain.httpStatus = 404;
+	plain.hint = "not found";
+	CHECK_EQUAL(WalletText::ErrorDetailsText(plain),
+		"Error code: 7003\nThe server answered with HTTP status 404.\n"
+		"not found");
+
+	SetTextLocale(NULL);
+	CHECK_EQUAL(WalletText::AmountInputExample(), "12.50");
+}
+
+
 int
 main()
 {
@@ -1796,6 +1945,7 @@ main()
 	TestHistoryCsv();
 	TestTransactionErrors();
 	TestReceipts();
+	TestWalletText();
 
 	printf("%d checks, %d failures\n", static_cast<int>(sChecks),
 		static_cast<int>(sFailures));
