@@ -25,6 +25,7 @@ main(int argc, char* argv[])
 		argv));
 	application->setOrganizationName("org.skeiwallet");
 	application->setApplicationName("harbour-skeiwallet");
+	application->setApplicationVersion(APP_VERSION);
 
 	static QtTextLocale textLocale;
 	SetTextLocale(&textLocale);

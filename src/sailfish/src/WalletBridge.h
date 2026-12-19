@@ -10,8 +10,12 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
+
+#include <vector>
 
 #include "WalletClient.h"
+#include "WalletModels.h"
 
 
 Q_DECLARE_METATYPE(WalletResult)
@@ -28,6 +32,10 @@ class WalletBridge : public QObject {
 	Q_PROPERTY(QString status READ Status NOTIFY statusChanged)
 	Q_PROPERTY(QString statusHint READ StatusHint NOTIFY statusChanged)
 	Q_PROPERTY(QVariantList balances READ Balances NOTIFY balancesChanged)
+	Q_PROPERTY(QVariantList transactions READ Transactions
+		NOTIFY transactionsChanged)
+	Q_PROPERTY(QString walletCoreVersion READ WalletCoreVersion
+		NOTIFY statusChanged)
 
 public:
 	explicit					WalletBridge(const QString& databasePath,
@@ -39,13 +47,21 @@ public:
 			QString				Status() const { return fStatus; }
 			QString				StatusHint() const { return fStatusHint; }
 			QVariantList		Balances() const { return fBalances; }
+			QVariantList		Transactions() const
+									{ return fTransactionList; }
+			QString				WalletCoreVersion() const
+									{ return fWalletCoreVersion; }
 
 	Q_INVOKABLE	void			start();
 	Q_INVOKABLE	void			refresh();
+	// Everything the details page shows about one transaction; empty if
+	// the list no longer has it.
+	Q_INVOKABLE	QVariantMap		transaction(const QString& id) const;
 
 signals:
 			void				statusChanged();
 			void				balancesChanged();
+			void				transactionsChanged();
 
 			// internal: from the client's thread to ours
 			void				_resultArrived(int request,
@@ -61,6 +77,7 @@ private slots:
 
 private:
 			WalletClient::ResultHandler _Reply(int request);
+			void				_SetTransactions(const WalletResult& result);
 			void				_SetStatus(const QString& status,
 									const QString& hint, bool busy);
 
@@ -73,6 +90,10 @@ private:
 			QString				fStatus;
 			QString				fStatusHint;
 			QVariantList		fBalances;
+			std::vector<TransactionSummary> fTransactions;
+				// newest first
+			QVariantList		fTransactionList;
+			QString				fWalletCoreVersion;
 };
 
 

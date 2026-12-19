@@ -17,6 +17,8 @@ isEmpty(QTART_BUILD): QTART_BUILD = $$QTART/build
 CORE = $$PWD/../core
 INCLUDEPATH += $$CORE $$QTART
 DEFINES += EW_WITH_EMBEDDED
+isEmpty(VERSION): VERSION = 0.2
+DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 
 SOURCES += \
 	src/main.cpp \
@@ -46,7 +48,10 @@ INSTALLS += walletcore
 
 DISTFILES += \
 	qml/harbour-skeiwallet.qml \
+	qml/pages/AboutPage.qml \
 	qml/pages/MainPage.qml \
+	qml/pages/TransactionItem.qml \
+	qml/pages/TransactionPage.qml \
 	qml/cover/CoverPage.qml \
 	rpm/harbour-skeiwallet.spec \
 	harbour-skeiwallet.desktop

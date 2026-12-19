@@ -1,6 +1,6 @@
 Name:       harbour-skeiwallet
 Summary:    GNU Taler wallet
-Version:    0.1
+Version:    0.2
 Release:    1
 License:    MIT and AGPLv3+
 URL:        https://github.com/atomozero/SkeiWallet
@@ -25,7 +25,7 @@ SkeiWallet keeps GNU Taler digital cash on the phone. wallet-core
 
 %build
 # QTART (and QTART_BUILD) come from the environment, or --define 'qtart ...'
-%qmake5 %{?qtart:QTART=%{qtart}}
+%qmake5 VERSION=%{version} %{?qtart:QTART=%{qtart}}
 %make_build
 
 %install
