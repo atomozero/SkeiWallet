@@ -17,12 +17,6 @@
 #include "WalletText.h"
 
 
-enum {
-	kRequestInit,
-	kRequestBalances,
-	kRequestTransactions
-};
-
 // the main page shows this many of the latest transactions
 static const size_t kRecentTransactions = 100;
 
@@ -116,7 +110,9 @@ WalletBridge::WalletBridge(const QString& databasePath, QObject* parent)
 	fDatabasePath(databasePath),
 	fStarted(false),
 	fReady(false),
-	fBusy(false)
+	fBusy(false),
+	fFlow(0),
+	fPayAttempt(0)
 {
 	qRegisterMetaType<WalletResult>("WalletResult");
 	connect(this, &WalletBridge::_resultArrived, this,
@@ -243,6 +239,18 @@ WalletBridge::transaction(const QString& id) const
 void
 WalletBridge::_HandleResult(int request, const WalletResult& result)
 {
+	int flow = request >> kFlowShift;
+	request &= (1 << kFlowShift) - 1;
+	if (flow != 0) {
+		// the user has moved on to another link since
+		if (flow != fFlow)
+			return;
+		_HandleFlowResult(request, result);
+		return;
+	}
+	if (_HandleFlowResult(request, result))
+		return;
+
 	switch (request) {
 		case kRequestInit:
 			if (!result.ok) {
@@ -257,6 +265,9 @@ WalletBridge::_HandleResult(int request, const WalletResult& result)
 			_SetStatus(tr("No money in this wallet yet"),
 				tr("Withdraw money from a bank to start."), false);
 			refresh();
+			// links that came while the wallet was starting
+			while (!fPendingUris.isEmpty())
+				openUri(fPendingUris.takeFirst());
 			break;
 
 		case kRequestBalances:
@@ -372,11 +383,23 @@ WalletBridge::_HandleClosed(const QString& reason)
 
 
 WalletClient::ResultHandler
-WalletBridge::_Reply(int request)
+WalletBridge::_Reply(int request, bool inFlow)
 {
+	if (inFlow)
+		request |= fFlow << kFlowShift;
 	return [this, request](const WalletResult& result) {
 		emit _resultArrived(request, result);
 	};
+}
+
+
+void
+WalletBridge::_SetActivity(const QString& activity)
+{
+	if (activity == fActivity)
+		return;
+	fActivity = activity;
+	emit activityChanged();
 }
 
 

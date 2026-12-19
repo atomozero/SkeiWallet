@@ -38,4 +38,5 @@ desktop-file-install --delete-original --dir %{buildroot}%{_datadir}/application
 %{_bindir}/%{name}
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
+%{_datadir}/dbus-1/services/org.skeiwallet.%{name}.service
 %{_datadir}/icons/hicolor/*/apps/%{name}.png

@@ -5,8 +5,13 @@ Icon=harbour-skeiwallet
 Exec=harbour-skeiwallet
 Name=SkeiWallet
 Comment=GNU Taler wallet
+MimeType=x-scheme-handler/taler;x-scheme-handler/taler+http;
+X-Maemo-Service=org.skeiwallet.harbour-skeiwallet
+X-Maemo-Object-Path=/org/skeiwallet/wallet
+X-Maemo-Method=org.skeiwallet.wallet.openUrls
 
 [X-Sailjail]
 Permissions=Internet
 OrganizationName=org.skeiwallet
 ApplicationName=harbour-skeiwallet
+ExecDBus=/usr/bin/harbour-skeiwallet

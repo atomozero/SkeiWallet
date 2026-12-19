@@ -5,6 +5,8 @@
  */
 
 
+#include <QDBusConnection>
+#include <QDBusError>
 #include <QDir>
 #include <QGuiApplication>
 #include <QQmlContext>
@@ -41,7 +43,25 @@ main(int argc, char* argv[])
 	view->setSource(SailfishApp::pathToMainQml());
 	view->show();
 
+	// the system opens taler:// links through this service (see the
+	// .desktop and .service files)
+	QDBusConnection bus = QDBusConnection::sessionBus();
+	if (!bus.registerObject("/org/skeiwallet/wallet", &wallet,
+			QDBusConnection::ExportAllSlots)
+		|| !bus.registerService("org.skeiwallet.harbour-skeiwallet")) {
+		qWarning("Taler links from other applications cannot be opened: %s",
+			qPrintable(bus.lastError().message()));
+	}
+
 	wallet.start();
+	// a link given on the command line; opened once the wallet is ready
+	QStringList arguments = application->arguments();
+	for (int i = 1; i < arguments.size(); i++) {
+		if (wallet.isTalerUri(arguments[i])) {
+			wallet.openUri(arguments[i]);
+			break;
+		}
+	}
 	int result = application->exec();
 	SetTextLocale(NULL);
 	return result;

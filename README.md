@@ -2,6 +2,8 @@
 
 Native **GNU Taler** wallet for Haiku and RenkuOS, built with the Be API: withdraw digital cash from your bank, pay in online shops, and send money to people. Buyers stay private, sellers stay accountable, and the wallet runs on your own machine.
 
+A **Sailfish OS** version is in progress: it shares the same portable core and already pays orders and withdraws money from `taler://` links (see [Sailfish OS](#sailfish-os-prototype)).
+
 ![SkeiWallet on Haiku](docs/screenshots/skeiwallet-main.png)
 
 If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-atomozero-yellow?logo=buymeacoffee)](https://buymeacoffee.com/atomozero)
@@ -37,6 +39,20 @@ If SkeiWallet saves you time, consider supporting development: [![Buy Me A Coffe
 * Talks to wallet-core as a separate service (`taler-wallet-cli`), or runs it built in, without Node.js
 * Localized: English and Italian
 * No dependencies beyond Haiku system libraries and wallet-core
+
+### Sailfish OS (prototype)
+
+* Balance and history in sections by day; the details of each transaction, with fees and what went wrong in plain words
+* Opens `taler://` links from other applications, the browser included, or typed and pasted in the app
+* Pay for orders, choosing among the merchant's ways to pay; withdraw money started at a bank, choosing the exchange and the amount and accepting the exchange's terms
+* Refunds from `taler://refund` links, and new exchanges from `taler://add-exchange` links
+* The cover shows the balance and refreshes it
+
+| | |
+|---|---|
+| ![SkeiWallet on Sailfish OS: balance and history](docs/screenshots/sailfish-main.png) | ![SkeiWallet on Sailfish OS: paying an order](docs/screenshots/sailfish-pay.png) |
+
+Not there yet, compared with the Haiku application: actions on transactions, sending and requesting money, withdrawals by bank transfer, payment templates, transfers to a bank account, exchanges, statistics, backups, notifications, and the Italian translation.
 
 ## Quick start
 
@@ -273,10 +289,17 @@ the AGPL (see [License](#license)).
 
 ### Sailfish OS (prototype)
 
-`src/sailfish` is a first Sailfish OS version, in Qt Quick with Silica:
-it opens the built-in wallet-core and shows the balance. It shares the
-portable core with the Haiku application. It is built with the Sailfish
-OS Platform SDK (targets `SailfishOS-5.1.0.11-aarch64` or `-armv7hl`).
+`src/sailfish` is a first Sailfish OS version, in Qt Quick with Silica,
+running wallet-core built in. It shows the balance and the history with
+the details of each transaction, and opens `taler://` links: paying an
+order (with the merchant's choices), withdrawing money started at a bank
+(choosing the exchange and the amount when the bank leaves them open,
+accepting the exchange's terms), refunds and adding an exchange. Links
+come from other applications (the package registers SkeiWallet for the
+`taler` scheme, through D-Bus) or are typed or pasted with **Open Taler
+link** in the pull-down menu. It shares the portable core with the Haiku
+application. It is built with the Sailfish OS Platform SDK (targets
+`SailfishOS-5.1.0.11-aarch64`, `-armv7hl`, or `-i486` for the emulator).
 
 quickjs-tart builds in the target with meson, ninja and cmake from the
 target's repositories. c-ares must be built into the library, or the
@@ -376,10 +399,12 @@ Version 0.1, in development.
   backup wallet-core could not open was set aside and the old wallet put
   back; files that are not wallets were refused.
 * **Sailfish OS** (prototype): built with the Platform SDK for
-  Sailfish OS 5.1.0.11, aarch64 and armv7hl. In the SDK, under emulation,
-  the unit checks pass, the built-in wallet-core 1.6.52-187 opens a new
-  wallet and adds the demo exchange over HTTPS, and the application's
-  wallet bridge reads the balance. Not yet run on a phone.
+  Sailfish OS 5.1.0.11, aarch64, armv7hl and i486. In the SDK, under
+  emulation, the unit checks pass. In the Sailfish OS 5.1 emulator
+  (VirtualBox) with the GNU Taler demo: an order paid from a `taler://pay`
+  link, a withdrawal from a `taler://withdraw` link confirmed at the bank,
+  the exchange's terms accepted by a new wallet, and a link opened with
+  `xdg-open` starting SkeiWallet in its sandbox. Not yet run on a phone.
 * **Known issue**: with a separate wallet service, restoring goes through
   wallet-core's `importDbFromFile`. With `taler-wallet-cli` 1.6.52-187 on
   Haiku that failed for one wallet (`FOREIGN KEY constraint failed`);
@@ -404,7 +429,8 @@ Source layout:
 src/core/                  portable C++11 core (no Be API), including the
                            texts the user reads (WalletText, TextLocale)
 src/haiku/                 Haiku application: windows, resources, Makefile
-src/sailfish/              Sailfish OS application (prototype): QML, RPM spec
+src/sailfish/              Sailfish OS application (prototype): Qt bridge to
+                           the core, QML pages, RPM spec, D-Bus service
 src/thirdparty/qrcodegen/  QR code generator by Project Nayuki (MIT)
 tests/                     unit tests, socket tests, fake wallet service
 artwork/                   icon generator

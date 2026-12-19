@@ -8,6 +8,7 @@
 
 TARGET = harbour-skeiwallet
 CONFIG += sailfishapp c++11
+QT += dbus
 
 isEmpty(QTART): QTART = $$(QTART)
 isEmpty(QTART): error("Give the quickjs-tart tree: qmake QTART=<path>")
@@ -24,9 +25,11 @@ SOURCES += \
 	src/main.cpp \
 	src/QtTextLocale.cpp \
 	src/WalletBridge.cpp \
+	src/WalletFlows.cpp \
 	$$CORE/Amount.cpp \
 	$$CORE/EmbeddedTransport.cpp \
 	$$CORE/JsonValue.cpp \
+	$$CORE/MarkdownText.cpp \
 	$$CORE/Notifications.cpp \
 	$$CORE/Payto.cpp \
 	$$CORE/TalerUri.cpp \
@@ -46,14 +49,27 @@ walletcore.files = $$QTART_BUILD/libtalerwalletcore.so
 walletcore.path = /usr/share/$${TARGET}/lib
 INSTALLS += walletcore
 
+# opens taler:// links from other applications
+dbusservice.files = org.skeiwallet.harbour-skeiwallet.service
+dbusservice.path = /usr/share/dbus-1/services
+INSTALLS += dbusservice
+
 DISTFILES += \
 	qml/harbour-skeiwallet.qml \
 	qml/pages/AboutPage.qml \
+	qml/pages/ExchangeTosDialog.qml \
 	qml/pages/MainPage.qml \
+	qml/pages/MessagePage.qml \
+	qml/pages/OpenLinkDialog.qml \
+	qml/pages/PayDialog.qml \
 	qml/pages/TransactionItem.qml \
 	qml/pages/TransactionPage.qml \
+	qml/pages/WithdrawAmountDialog.qml \
+	qml/pages/WithdrawDialog.qml \
+	qml/pages/WithdrawExchangeDialog.qml \
 	qml/cover/CoverPage.qml \
 	rpm/harbour-skeiwallet.spec \
-	harbour-skeiwallet.desktop
+	harbour-skeiwallet.desktop \
+	org.skeiwallet.harbour-skeiwallet.service
 
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172

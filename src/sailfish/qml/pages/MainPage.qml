@@ -20,8 +20,17 @@ Page {
     property bool _userScrolled: false
 
     function _showTop() {
-        if (!_userScrolled)
-            list.positionViewAtBeginning()
+        topTimer.restart()
+    }
+
+    // after the list has laid out what changed
+    Timer {
+        id: topTimer
+        interval: 0
+        onTriggered: {
+            if (!page._userScrolled)
+                list.positionViewAtBeginning()
+        }
     }
 
     function _fillHistory() {
@@ -43,10 +52,14 @@ Page {
         id: list
         anchors.fill: parent
         model: history
-        onMovementStarted: page._userScrolled = true
+        // a drag by the user, not the pulley menu's hint
+        onDraggingChanged: {
+            if (dragging)
+                page._userScrolled = true
+        }
 
         PullDownMenu {
-            busy: wallet.busy
+            busy: wallet.busy || wallet.activity.length > 0
             MenuItem {
                 text: qsTr("About SkeiWallet")
                 onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
@@ -56,14 +69,19 @@ Page {
                 enabled: wallet.ready
                 onClicked: wallet.refresh()
             }
+            MenuItem {
+                text: qsTr("Open Taler link")
+                onClicked: pageStack.push(Qt.resolvedUrl("OpenLinkDialog.qml"))
+            }
         }
 
         header: Column {
-            x: Theme.horizontalPageMargin
-            width: list.width - 2 * x
+            width: list.width
 
             PageHeader {
                 title: "SkeiWallet"
+                // what the wallet is doing for a link
+                description: wallet.activity
             }
 
             // one block per currency: the money that can be spent now

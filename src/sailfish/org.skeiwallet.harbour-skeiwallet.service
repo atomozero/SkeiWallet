@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.skeiwallet.harbour-skeiwallet
+Exec=/usr/bin/sailjail -p harbour-skeiwallet.desktop /usr/bin/harbour-skeiwallet
